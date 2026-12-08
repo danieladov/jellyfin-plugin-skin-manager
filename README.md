@@ -17,11 +17,11 @@ Jellyfin Skin Manager lets you browse, customize, live-preview, import/export, a
 ## Install Process
 
 ### From Repository
-1. In Jellyfin, go to **Dashboard -> Plugins -> Repositories -> Add** and paste:
+1. In Jellyfin, go to **Dashboard -> Plugins -> Manage Repositories -> New Repository** and paste:
    ```
    https://raw.githubusercontent.com/danieladov/JellyfinPluginManifest/master/manifest.json
    ```
-2. Go to **Catalog** and search for **Skin Manager**.
+2. Go to **All** and search for **Skin Manager**.
 3. Click **Install**.
 4. Restart Jellyfin.
 
