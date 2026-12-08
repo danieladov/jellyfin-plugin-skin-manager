@@ -30,69 +30,101 @@
 
         <div data-role="content">
             <div class="content-primary">
-                <div class="tbsConfigurationPage skinManagerShell">
+                <div class="tbsConfigurationPage skinManagerShell" id="skinManagerShell" data-workspace-tab="presets">
                     <section class="skinManagerHeader">
                         <div class="skinManagerHeader-main">
                             <h2 class="sectionTitle">Skin Manager</h2>
                             <p class="skinManagerLead">Choose a preset, tune it live and apply it when it is ready.</p>
                         </div>
                         <div class="skinManagerHeader-side">
-                            <div class="skinCurrentState">
-                                <span class="skinCurrentStateLabel">Current setup</span>
-                                <strong class="skinCurrentStateValue" id="heroCurrentSkin">No skin saved yet</strong>
-                                <p class="skinCurrentStateHint" id="heroCurrentSkinHint">Apply a preset to keep a recoverable
-                                    history of your setup.</p>
-                            </div>
                             <a is="emby-linkbutton" class="raised button-alt headerHelpButton emby-button skinManagerHelpButton"
                                 target="_blank"
-                                href="https://prayag17.github.io/jellyfin-plugin-skin-manager/src/html/help.html">Help
+                                href="https://github.com/danieladov/jellyfin-plugin-skin-manager#user-guide">Help
                                 & tips</a>
                         </div>
                     </section>
 
-                    <fieldset>
-                        <legend>Choose a preset</legend>
+                    <section class="skinSelectionPanel skinWorkspacePanel" aria-label="Preset browser and customization">
+                        <div class="skinWorkspaceTabs" role="tablist" aria-label="Skin workspace sections">
+                            <button type="button" class="skinWorkspaceTab is-active" id="workspaceTabPresets"
+                                data-workspace-tab="presets" role="tab" aria-selected="true"
+                                aria-controls="presetBrowserPanel">
+                                <span>Presets</span>
+                            </button>
+                            <button type="button" class="skinWorkspaceTab" id="workspaceTabCustomize"
+                                data-workspace-tab="customize" role="tab" aria-selected="false"
+                                aria-controls="options">
+                                <span>Customize</span>
+                                <span class="skinWorkspaceTabBadge" id="workspaceCustomizeCount">0</span>
+                            </button>
+                        </div>
 
-                        <div class="skinSelectionGrid">
-                            <div class="skinPickerField presetBrowser" id="presetBrowser">
-                                <div class="presetBrowserToolbar">
-                                    <div class="presetBrowserField">
-                                        <label for="presetSearch">Search</label>
-                                        <input class="emby-input" id="presetSearch" type="text" autocomplete="off">
+                        <div class="skinSelectedSummary" id="skinSelectedSummary">
+                            <div class="skinSelectedIdentity">
+                                <span class="presetBrowserThumb skinSelectedThumb" id="selectedSkinThumb" aria-hidden="true"></span>
+                                <div class="skinSelectedText">
+                                    <div class="skinSelectedTitleRow">
+                                        <strong class="skinSelectedName" id="selectedSkinName">No skin selected</strong>
+                                        <span class="presetBrowserRowBadges skinSelectedBadges" id="selectedSkinBadges"></span>
                                     </div>
-
-                                    <div class="presetBrowserField">
-                                        <label for="presetSourceFilter">Source</label>
-                                        <div class="selectContainer presetSourceSelectContainer">
-                                            <select is="emby-select" id="presetSourceFilter"></select>
-                                        </div>
-                                    </div>
-
-                                    <div class="presetBrowserField">
-                                        <label for="presetCompatibilityFilter">Compatibility</label>
-                                        <div class="selectContainer presetSourceSelectContainer">
-                                            <select is="emby-select" id="presetCompatibilityFilter"></select>
-                                        </div>
-                                    </div>
+                                    <div class="skinSelectedMeta" id="selectedSkinMeta"></div>
                                 </div>
+                            </div>
 
-                                <div class="selectContainer skinPickerSelectContainer presetLegacySelect" aria-hidden="true">
-                                    <select is="emby-select" id="cssOptions"></select>
-                                </div>
-
-                                <div class="presetBrowserStatus" id="presetBrowserStatus" aria-live="polite"></div>
-                                <div class="presetBrowserList" id="presetBrowserList" role="listbox"
-                                    aria-label="Available skins"></div>
-                                <div class="fieldDescription skinPickerDescription" id="description"></div>
-                                <div class="skinCompatibilityCallout" id="skinCompatibilityCallout" hidden></div>
-
+                            <div class="skinWorkspaceActions">
                                 <button is="emby-button" type="button" class="raised block skinApplyButton" id="setSkin">
                                     <span>Apply Skin</span>
+                                </button>
+                                <button is="emby-button" type="button" class="raised skinModeSwitchButton"
+                                    id="workspaceModeButton">
+                                    <span id="workspaceModeButtonLabel">Customize</span>
                                 </button>
                             </div>
                         </div>
 
-                    </fieldset>
+                        <div class="presetBrowserPanel" id="presetBrowserPanel" role="tabpanel"
+                            aria-labelledby="workspaceTabPresets">
+                            <div class="skinSelectionGrid">
+                                <div class="skinPickerField presetBrowser" id="presetBrowser">
+                                    <div class="presetBrowserToolbar">
+                                        <div class="presetBrowserField">
+                                            <label for="presetSearch">Search</label>
+                                            <input class="emby-input" id="presetSearch" type="text" autocomplete="off"
+                                                placeholder="Search by name, author or tag...">
+                                        </div>
+
+                                        <div class="presetBrowserField">
+                                            <label for="presetSourceFilter">Source</label>
+                                            <div class="selectContainer presetSourceSelectContainer">
+                                                <select is="emby-select" id="presetSourceFilter"></select>
+                                            </div>
+                                        </div>
+
+                                        <div class="presetBrowserField">
+                                            <label for="presetCompatibilityFilter">Compatibility</label>
+                                            <div class="selectContainer presetSourceSelectContainer">
+                                                <select is="emby-select" id="presetCompatibilityFilter"></select>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="selectContainer skinPickerSelectContainer presetLegacySelect" aria-hidden="true">
+                                        <select is="emby-select" id="cssOptions"></select>
+                                    </div>
+
+                                    <div class="presetBrowserStatus" id="presetBrowserStatus" aria-live="polite"></div>
+                                    <div class="presetBrowserList" id="presetBrowserList" role="listbox"
+                                        aria-label="Available skins"></div>
+                                    <div class="skinCompatibilityCallout" id="skinCompatibilityCallout" hidden></div>
+                                    <div class="fieldDescription skinPickerDescription" id="description"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="customizePanelBanner" id="customizePanelBanner" hidden>
+                            <p class="customizePanelHint" id="customizePanelHint">Changes update the live preview immediately.</p>
+                        </div>
+                    </section>
 
                     <div class="allOptions">
                         <div class="checkboxList checkboxList-verticalwrap" id="options"></div>

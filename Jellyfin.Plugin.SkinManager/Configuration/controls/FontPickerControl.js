@@ -6,6 +6,7 @@ var FontPickerControl = window.FontPickerControl || class FontPickerControl exte
         this.previewText = config.previewText && config.previewText !== legacyPreviewText
             ? config.previewText
             : "The quick brown fox jumps over the lazy dog.";
+        this.default = this.normalizeFontValue(this.default);
         this.value = this.normalizeFontValue(this.value);
     }
 
@@ -132,6 +133,81 @@ var FontPickerControl = window.FontPickerControl || class FontPickerControl exte
         }
 
         return { family, weight, italic };
+    }
+
+    generateCSS() {
+        if (!this.css) {
+            return "";
+        }
+
+        const rawValue = String(this.value ?? "").trim();
+        if (!rawValue) {
+            return "";
+        }
+
+        if (this.skipDefaultCss && this.isAtDefaultValue(rawValue)) {
+            return "";
+        }
+
+        const { family, weight, italic } = this._parseFontSpec(rawValue);
+        if (!family) {
+            return "";
+        }
+
+        const cssSections = [];
+        if (this._shouldImportGoogleFont(family)) {
+            const encodedFamily = encodeURIComponent(family).replace(/%20/g, "+");
+            cssSections.push(`@import url('https://fonts.googleapis.com/css2?family=${encodedFamily}:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');`);
+        }
+
+        const safeFamily = family.replace(/['"\\]/g, "");
+        let ruleCss = this.css.split("%value%").join(safeFamily);
+        if (weight || italic) {
+            const extras = [];
+            if (weight) {
+                extras.push(`font-weight: ${weight};`);
+            }
+            if (italic) {
+                extras.push("font-style: italic;");
+            }
+            ruleCss += ` body { ${extras.join(" ")} }`;
+        }
+
+        cssSections.push(ruleCss);
+        return cssSections.join("\n");
+    }
+
+    _shouldImportGoogleFont(family) {
+        const normalized = String(family || "").trim().toLowerCase();
+        if (!normalized) {
+            return false;
+        }
+
+        const systemFonts = new Set([
+            "arial",
+            "arial black",
+            "brush script mt",
+            "comic sans ms",
+            "courier new",
+            "garamond",
+            "georgia",
+            "helvetica",
+            "impact",
+            "lucida console",
+            "lucida sans unicode",
+            "palatino linotype",
+            "sans-serif",
+            "segoe ui",
+            "serif",
+            "system-ui",
+            "tahoma",
+            "times new roman",
+            "trebuchet ms",
+            "verdana",
+            "monospace"
+        ]);
+
+        return !systemFonts.has(normalized);
     }
 
     _composePreviewStyle({ family, weight, italic }) {

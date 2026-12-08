@@ -19,9 +19,9 @@ var SliderControl = window.SliderControl || class SliderControl extends Control 
                     <label class="inputLabel inputLabelUnfocused" for="${this.id}">${this.escapeHtml(this.label || "Value")}</label>
                     <input type="range" class="slider" value="${this.escapeHtml(this.value)}" data-css="${this.escapeHtml(this.css)}" id="${this.id}"${minAttr}${maxAttr}${stepAttr}>
                     <div class="sliderMeta">
-                        <span>${this.escapeHtml(this.min ?? "")}</span>
+                        <span>${this.escapeHtml(this.min ?? "")}${this.escapeHtml(this.unit)}</span>
                         <span id="${this.id}-value">${this.escapeHtml(this.formatValueLabel())}</span>
-                        <span>${this.escapeHtml(this.max ?? "")}</span>
+                        <span>${this.escapeHtml(this.max ?? "")}${this.escapeHtml(this.unit)}</span>
                     </div>
                 </div>
             `

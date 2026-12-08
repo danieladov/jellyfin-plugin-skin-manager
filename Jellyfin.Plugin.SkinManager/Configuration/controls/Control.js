@@ -1,14 +1,23 @@
 var Control = window.Control || class Control {
-    constructor({ label, description, value, default: defaultValue, css }) {
+    constructor({ label, description, value, default: defaultValue, css, skipDefaultCss, unit }) {
         this.id = this.constructor.name + Math.random().toString(36).substring(7);
         this.label = label;
+        this.default = defaultValue;
         this.value = value ?? defaultValue;
         this.css = css || "";
         this.description = description || '';
+        this.skipDefaultCss = Boolean(skipDefaultCss);
+        this.unit = typeof unit === "string" ? unit : "";
     }
 
     generateHTML() {
         return "";
+    }
+
+    isAtDefaultValue(value = this.value) {
+        const current = value ?? "";
+        const fallback = this.default ?? "";
+        return String(current) === String(fallback);
     }
 
     generateCSS() {
@@ -16,7 +25,16 @@ var Control = window.Control || class Control {
             return "";
         }
 
-        return this.css.split("%value%").join(this.value ?? "");
+        const rawValue = this.value ?? "";
+        if (this.css.includes("%value%") && String(rawValue).trim() === "") {
+            return "";
+        }
+
+        if (this.skipDefaultCss && this.isAtDefaultValue(rawValue)) {
+            return "";
+        }
+
+        return this.css.split("%value%").join(rawValue);
     }
 
     escapeHtml(value) {
@@ -34,7 +52,16 @@ var Control = window.Control || class Control {
 
     formatValueLabel(value = this.value) {
         const formatted = String(value ?? "").trim();
-        return formatted || "Default";
+        if (!formatted) {
+            return "Default";
+        }
+
+        const displayValue = this.unit ? `${formatted}${this.unit}` : formatted;
+        if (this.skipDefaultCss && this.isAtDefaultValue(value)) {
+            return `${displayValue} (Default)`;
+        }
+
+        return displayValue;
     }
 
     renderShell({ inputHtml, description = this.getDescription(), className = "" }) {

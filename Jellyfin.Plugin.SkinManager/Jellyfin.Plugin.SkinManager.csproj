@@ -1,31 +1,21 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
-    <AssemblyVersion>2.0.2</AssemblyVersion>
-    <FileVersion>2.0.2</FileVersion>
-    <Authors />
-    <Company />
+    <Version>3.0.0.0</Version>
+    <AssemblyVersion>3.0.0.0</AssemblyVersion>
+    <FileVersion>3.0.0.0</FileVersion>
+    <Authors>danieladov</Authors>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Jellyfin.Controller" Version="10.11.0" />
+    <PackageReference Include="Jellyfin.Controller" Version="12.1.0" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <ItemGroup>
-
-
-  <None Remove="Configuration\*" />
-	<EmbeddedResource Include="Configuration\*" />
-
-  <None Remove="Configuration\controls\*" />
-	<EmbeddedResource Include="Configuration\controls\*" />
-
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Properties\" />
+    <None Remove="Configuration\**\*.html;Configuration\**\*.js;Configuration\**\*.css;Configuration\**\*.json" />
+    <EmbeddedResource Include="Configuration\**\*.html;Configuration\**\*.js;Configuration\**\*.css;Configuration\**\*.json" />
   </ItemGroup>
 
 </Project>

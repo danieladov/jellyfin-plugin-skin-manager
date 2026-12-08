@@ -342,3 +342,12 @@ healthchecksdb
 
 # macOS
 .DS_Store
+
+# Local tooling and test artifacts
+.codex-*/
+.codex-*.png
+.dotnet-home/
+.nuget/
+.playwright-cli/
+.playwright-mcp/
+output/

@@ -7,7 +7,7 @@ var ConfigController = class ConfigController {
     static MAX_IMPORT_SIZE = 2 * 1024 * 1024;
     static OFFICIAL_SOURCE_ID = "official";
     static OFFICIAL_SOURCE_NAME = "Official";
-    static OFFICIAL_MANIFEST_URL = "https://raw.githubusercontent.com/danieladov/jellyfin-plugin-skin-manager/V3.0/Jellyfin.Plugin.SkinManager/Configuration/skins.json";
+    static OFFICIAL_MANIFEST_URL = "https://raw.githubusercontent.com/danieladov/jellyfin-plugin-skin-manager/master/Jellyfin.Plugin.SkinManager/Configuration/skins.json";
     static DEFAULT_BACKUP_MANIFEST_URL = "/web/configurationpage?name=skins.json";
 
     constructor() {
@@ -1015,6 +1015,134 @@ var ConfigController = class ConfigController {
         const trimmed = css.trimStart();
         return trimmed.startsWith(this.MANAGED_CSS_MARKER)
             || trimmed.startsWith("#Skin Manager CSS");
+    }
+
+    invalidateBrandingCache() {
+        if (typeof window === "undefined" || !window.indexedDB) {
+            return Promise.resolve();
+        }
+
+        const DB_NAME = "keyval-store";
+        const STORE_NAME = "keyval";
+        const CACHE_KEYS = ["jellyfin-query-cache", "query-cache"];
+
+        return new Promise(resolve => {
+            let settled = false;
+            let db = null;
+            const finish = () => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                clearTimeout(timeoutId);
+                if (db) {
+                    try {
+                        db.close();
+                    } catch (error) {
+                        // Ignore close errors during page reload.
+                    }
+                }
+                resolve();
+            };
+
+            const timeoutId = setTimeout(finish, 1500);
+
+            try {
+                const openRequest = window.indexedDB.open(DB_NAME);
+                let abortedMissingDb = false;
+
+                openRequest.onupgradeneeded = () => {
+                    // Never create keyval-store if Jellyfin has not created it yet.
+                    abortedMissingDb = true;
+                    try {
+                        if (openRequest.transaction) {
+                            openRequest.transaction.abort();
+                        } else {
+                            finish();
+                        }
+                    } catch (error) {
+                        finish();
+                    }
+                };
+
+                openRequest.onerror = () => {
+                    if (!abortedMissingDb) {
+                        console.warn("Could not open Jellyfin query cache in IndexedDB:", openRequest.error);
+                    }
+                    finish();
+                };
+
+                openRequest.onblocked = () => {
+                    finish();
+                };
+
+                openRequest.onsuccess = () => {
+                    db = openRequest.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        finish();
+                        return;
+                    }
+
+                    try {
+                        const tx = db.transaction(STORE_NAME, "readwrite");
+                        const store = tx.objectStore(STORE_NAME);
+
+                        CACHE_KEYS.forEach(cacheKey => {
+                            const getRequest = store.get(cacheKey);
+                            getRequest.onsuccess = () => {
+                                const cached = getRequest.result;
+                                if (!cached) {
+                                    return;
+                                }
+
+                                const queries = cached?.clientState?.queries;
+                                if (Array.isArray(queries)) {
+                                    const filteredQueries = queries.filter(query => !this.isBrandingOptionsQuery(query));
+                                    if (filteredQueries.length !== queries.length) {
+                                        const updatedCache = {
+                                            ...cached,
+                                            clientState: {
+                                                ...cached.clientState,
+                                                queries: filteredQueries
+                                            }
+                                        };
+                                        store.put(updatedCache, cacheKey);
+                                    }
+                                    return;
+                                }
+
+                                store.delete(cacheKey);
+                            };
+                        });
+
+                        tx.oncomplete = finish;
+                        tx.onerror = () => {
+                            console.warn("Could not update Jellyfin query cache in IndexedDB:", tx.error);
+                            finish();
+                        };
+                        tx.onabort = finish;
+                    } catch (error) {
+                        console.warn("Could not invalidate Jellyfin branding cache:", error);
+                        finish();
+                    }
+                };
+            } catch (error) {
+                console.warn("Could not access IndexedDB to invalidate branding cache:", error);
+                finish();
+            }
+        });
+    }
+
+    isBrandingOptionsQuery(query) {
+        if (!query || typeof query !== "object") {
+            return false;
+        }
+
+        if (Array.isArray(query.queryKey) && query.queryKey.some(part => part === "BrandingOptions")) {
+            return true;
+        }
+
+        return typeof query.queryHash === "string" && query.queryHash.includes("BrandingOptions");
     }
 
     cleanText(value) {

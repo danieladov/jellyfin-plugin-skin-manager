@@ -4371,3 +4371,267 @@ body.skinPreviewFullscreenActive {
         justify-content: flex-start;
     }
 }
+
+
+/* Skin workspace tabs (Presets / Customize) */
+#skinManagerPage .skinManagerShell {
+    grid-template-rows: auto auto 1fr;
+    gap: 16px 20px;
+}
+
+#skinManagerPage .skinManagerHeader {
+    align-items: center;
+    padding: 0 0 12px;
+}
+
+#skinManagerPage .skinManagerLead {
+    margin-top: 4px;
+}
+
+#skinManagerPage .skinWorkspacePanel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+}
+
+#skinManagerPage .skinWorkspaceTabs {
+    display: flex;
+    width: 100%;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.026);
+    box-sizing: border-box;
+}
+
+#skinManagerPage .skinWorkspaceTab {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sm-text-soft);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+#skinManagerPage .skinWorkspaceTab:hover:not([disabled]) {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+}
+
+#skinManagerPage .skinWorkspaceTab.is-active {
+    background: #151a20;
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(0, 164, 220, 0.36);
+}
+
+#skinManagerPage .skinWorkspaceTab[disabled] {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+#skinManagerPage .skinWorkspaceTabBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+#skinManagerPage .skinWorkspaceTab.is-active .skinWorkspaceTabBadge {
+    background: rgba(0, 164, 220, 0.16);
+    border-color: rgba(0, 164, 220, 0.34);
+    color: #7cd4f5;
+}
+
+#skinManagerPage .skinSelectedSummary {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.22);
+}
+
+#skinManagerPage .skinSelectedIdentity {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+}
+
+#skinManagerPage .skinSelectedThumb {
+    width: 56px;
+    height: 36px;
+}
+
+#skinManagerPage .skinSelectedText {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+#skinManagerPage .skinSelectedTitleRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+#skinManagerPage .skinSelectedName {
+    color: #fff;
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+#skinManagerPage .skinSelectedMeta {
+    color: var(--sm-text-soft);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#skinManagerPage .skinWorkspaceActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
+}
+
+#skinManagerPage .skinWorkspaceActions .skinApplyButton {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    border-radius: 8px;
+    font-size: 0.92rem;
+}
+
+#skinManagerPage .skinModeSwitchButton {
+    min-height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: #151a20 !important;
+    box-shadow: none !important;
+    color: #f4f4f4 !important;
+    font-size: 0.88rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#skinManagerPage .skinModeSwitchButton:hover:not([disabled]) {
+    background: #1c222a !important;
+}
+
+#skinManagerPage .skinModeSwitchButton[disabled] {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+#skinManagerPage .skinModeSwitchButton .emby-button-foreground,
+#skinManagerPage .skinModeSwitchButton span {
+    color: inherit !important;
+}
+
+#skinManagerPage .presetBrowserPanel[hidden],
+#skinManagerPage .customizePanelBanner[hidden] {
+    display: none;
+}
+
+#skinManagerPage .skinWorkspacePanel .presetBrowser {
+    gap: 10px;
+}
+
+#skinManagerPage .skinWorkspacePanel .presetBrowserToolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+}
+
+#skinManagerPage .skinWorkspacePanel .presetBrowserToolbar .presetBrowserField:first-child {
+    grid-column: 1 / -1;
+}
+
+#skinManagerPage .skinWorkspacePanel .presetBrowserField {
+    gap: 4px;
+}
+
+#skinManagerPage .skinWorkspacePanel .presetBrowserList {
+    max-height: 370px;
+}
+
+#skinManagerPage .skinWorkspacePanel .skinCompatibilityCallout {
+    padding: 8px 10px;
+    gap: 4px;
+}
+
+#skinManagerPage .skinWorkspacePanel .skinPickerDescription {
+    margin-top: 0;
+    font-size: 0.84rem;
+    line-height: 1.48;
+}
+
+#skinManagerPage .customizePanelBanner {
+    padding-top: 2px;
+}
+
+#skinManagerPage .customizePanelHint {
+    margin: 0;
+    color: var(--sm-text-soft);
+    font-size: 0.84rem;
+    line-height: 1.5;
+}
+
+#skinManagerPage .skinManagerShell[data-workspace-tab="presets"] .categoriesContainer {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    #skinManagerPage .skinWorkspacePanel .presetBrowserToolbar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #skinManagerPage .skinWorkspacePanel .presetBrowserToolbar .presetBrowserField:first-child {
+        grid-column: auto;
+    }
+
+    #skinManagerPage .skinWorkspaceActions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #skinManagerPage .skinSelectedTitleRow {
+        flex-wrap: wrap;
+    }
+}

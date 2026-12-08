@@ -52,6 +52,7 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
 
         $el.spectrum({
             color: this.value,
+            allowEmpty: true,
             showInput: true,
             className: "full-spectrum",
             showInitial: true,
@@ -103,6 +104,10 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
     }
 
     _formatColor(color) {
+        if (!color) {
+            return "";
+        }
+
         return color.getAlpha() < 1 ? color.toHex8String() : color.toHexString();
     }
 

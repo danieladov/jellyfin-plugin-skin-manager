@@ -17,9 +17,6 @@ var HistoryController = class HistoryController {
         this.cssCodeElement = document.getElementById("cssHistoryCode");
         this.cssEmptyElement = document.getElementById("cssHistoryEmpty");
         this.restoreCssButton = document.getElementById("restoreCssButton");
-
-        this.historySelectedSkinElement = document.getElementById("historySelectedSkin");
-        this.historySelectedSkinHintElement = document.getElementById("historySelectedSkinHint");
     }
 
     async init() {
@@ -31,7 +28,6 @@ var HistoryController = class HistoryController {
         await this.loadUserCssHistory();
         this.renderCssHistory();
         this.initCssEventListeners();
-        this.renderOverview();
     }
 
     extractSkinBaseName(name) {
@@ -72,21 +68,6 @@ var HistoryController = class HistoryController {
         });
     }
 
-    renderOverview() {
-        if (this.historySelectedSkinElement) {
-            this.historySelectedSkinElement.textContent = this.currentSkin
-                ? this.extractSkinBaseName(this.currentSkin.name)
-                : "No applied skins yet";
-        }
-
-        if (this.historySelectedSkinHintElement) {
-            this.historySelectedSkinHintElement.textContent = this.currentSkin
-                ? "Read-only snapshot of the skin that will be restored."
-                : "Apply a skin from the main tab and it will be saved here automatically.";
-        }
-
-    }
-
     populateSelect() {
         this.selectElement.innerHTML = "";
         this.history.forEach((skin, index) => {
@@ -107,7 +88,6 @@ var HistoryController = class HistoryController {
         this.optionsElement.innerHTML = '<div class="historyDetailEmpty">No applied skins saved yet.</div>';
         this.setSnapshotMode(false);
         this.currentSkin = null;
-        this.renderOverview();
         this.setApplyButtonState({ disabled: true });
     }
 
@@ -115,7 +95,6 @@ var HistoryController = class HistoryController {
         if (!this.currentSkin) {
             this.optionsElement.innerHTML = "";
             this.setSnapshotMode(false);
-            this.renderOverview();
             return;
         }
 
@@ -126,7 +105,6 @@ var HistoryController = class HistoryController {
         });
         this.currentSkin.attachEventListeners();
         this.setSnapshotMode(true);
-        this.renderOverview();
     }
 
     changeSkin() {
@@ -168,8 +146,9 @@ var HistoryController = class HistoryController {
 
             const appliedSkinName = await this.configController.saveSkin(this.currentSkin);
             await this.configController.setSelectedSkin(appliedSkinName || this.currentSkin.name);
+            await this.configController.invalidateBrandingCache();
 
-            window.location.reload(true);
+            window.location.reload();
         } catch (error) {
             console.error("Error applying skin from history:", error);
             this.setApplyButtonState();
@@ -222,7 +201,6 @@ var HistoryController = class HistoryController {
                 this.cssEmptyElement.textContent = "No saved custom CSS yet.";
             }
             this.clearCssDetail();
-            this.renderOverview();
             return;
         }
 
@@ -237,7 +215,6 @@ var HistoryController = class HistoryController {
         const firstEntryId = String(this.userCssHistory[0].id);
         this.cssSelectElement.value = firstEntryId;
         this.selectCssEntry(firstEntryId);
-        this.renderOverview();
     }
 
     generateEntryId(entry) {
@@ -397,7 +374,8 @@ var HistoryController = class HistoryController {
         await ApiClient.updateNamedConfiguration("branding", brandingConfig);
 
         Dashboard.processServerConfigurationUpdateResult();
-        window.location.reload(true);
+        await this.configController.invalidateBrandingCache();
+        window.location.reload();
     }
 
     showRestoreProgress() {

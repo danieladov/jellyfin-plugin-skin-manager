@@ -2,76 +2,105 @@
 <h3 align="center">Part of the <a href="https://jellyfin.org">Jellyfin Project</a></h3>
 
 <p align="center">
-Jellyfin Skin Manager is a plugin that helps you to download and install skins;
-
+Jellyfin Skin Manager lets you browse, customize, live-preview, import/export, and apply CSS skins directly from the Jellyfin dashboard.
 </p>
+
+## Features
+
+- **Preset Browser**: Search skins by name, author, or tag, and filter by source or Jellyfin UI compatibility (`Modern UI`, `Legacy UI`, server version).
+- **Live Customization & Preview**: Tune colors, fonts, sliders, checkboxes, selectors, and custom CSS while watching changes update live in an embedded preview (with fullscreen toggle via button or `F`).
+- **Library (Import / Export & Custom Sources)**:
+  - Export your current skin setup to shareable JSON and import community skins from files or pasted JSON.
+  - Subscribe to third-party skin manifest URLs alongside the official catalog (with automatic remote → cache → bundled backup fallback).
+- **History & Custom CSS Backup**: Automatically saves applied skin snapshots and backs up any pre-existing custom CSS before overwriting it, so you can restore either at any time.
 
 ## Install Process
 
+### From Repository
+1. In Jellyfin, go to **Dashboard -> Plugins -> Repositories -> Add** and paste:
+   ```
+   https://raw.githubusercontent.com/danieladov/JellyfinPluginManifest/master/manifest.json
+   ```
+2. Go to **Catalog** and search for **Skin Manager**.
+3. Click **Install**.
+4. Restart Jellyfin.
 
-## From Repository
-1. In jellyfin, go to dashboard -> plugins -> Repositories -> add and paste this link:
-```
-https://raw.githubusercontent.com/danieladov/JellyfinPluginManifest/master/manifest.json
-```
-2. Go to Catalog and search for Skin Manager
-3. Click on it and install
-4. Restart Jellyfin
-
-
-## From .zip file
-1. Download the .zip file from release page.
-2. Extract it and place the .dll file in a folder called ```plugins/SkinManager``` under  the program data directory or inside the portable install directory.
+### From `.zip` file
+1. Download the `.zip` file from the Releases page.
+2. Extract it and place `Jellyfin.Plugin.SkinManager.dll` in `plugins/SkinManager` under your Jellyfin program data directory (or portable data directory).
 3. Restart Jellyfin.
 
 ## User Guide
-1. Go to Plugins, click on Skin Manager.
-2. Select the skin you want to install.
-3. Click set skin.
-
-
+1. Open **Dashboard -> Plugins -> Skin Manager** (or **Skin Manager** from the sidebar).
+2. Pick a skin in the **Presets** tab, then switch to **Customize** to adjust options and preview changes live.
+3. Click **Apply Skin** to save the generated CSS to Jellyfin's branding configuration.
+4. Use the **Library** tab to import/manage skins and manifest sources, and **History** to restore previous setups or custom CSS backups.
 
 ## Build Process
-1. Clone or download this repository
-2. Ensure you have .NET Core SDK setup and installed
-3. Build plugin with following command.
-```sh
-dotnet publish --configuration Release --output bin
+1. Clone this repository.
+2. Ensure you have the **.NET 10.0 SDK** installed (targets Jellyfin 12).
+3. Publish the plugin:
+   ```sh
+   dotnet publish Jellyfin.Plugin.SkinManager/Jellyfin.Plugin.SkinManager.csproj --configuration Release --output bin
+   ```
+4. Copy `bin/Jellyfin.Plugin.SkinManager.dll` into `plugins/SkinManager` under your Jellyfin data directory and restart Jellyfin.
+
+## Using with a Reverse Proxy
+When using an Nginx reverse proxy config with a strict `Content-Security-Policy` (from the [Jellyfin docs](https://jellyfin.org/docs/general/networking/nginx.html)), external theme stylesheets, preview images, or fonts may be blocked unless their domains (such as `cdn.jsdelivr.net`, `raw.githubusercontent.com`, or font CDNs) are allowed in your CSP directives.
+
+## Manifest JSON Format
+
+Third-party manifest sources and custom skins use the following JSON structure:
+
+```json
+{
+  "name": "My Skin Catalog",
+  "description": "Optional catalog description",
+  "skins": [
+    {
+      "name": "Example Skin",
+      "author": "Author Name",
+      "description": "Short description of the skin.",
+      "version": "1.0.0",
+      "compatibility": {
+        "minVersion": "10.11",
+        "testedUpTo": "12",
+        "layouts": ["modern", "legacy"],
+        "status": "verified",
+        "note": "Optional compatibility note"
+      },
+      "tags": ["dark", "minimal"],
+      "sourceUrl": "https://github.com/example/skin",
+      "css": "@import url('https://cdn.jsdelivr.net/gh/example/skin@main/theme.css');",
+      "previews": [
+        { "name": "Home", "url": "https://example.com/preview-home.png" }
+      ],
+      "categories": [
+        {
+          "name": "Theme Variables",
+          "controls": [
+            {
+              "type": "color",
+              "label": "Accent Color",
+              "description": "Primary accent color.",
+              "default": "#00a4dc",
+              "css": ":root { --accent: %value%; }"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
 ```
-4. Place the resulting .dll file in a folder called ```plugins/SkinManager``` under  the program data directory or inside the portable install directory
 
+### Supported Control Types
+`%value%` in a control's `css` string is replaced by the selected value. All `@import` rules are automatically hoisted to the top of the generated CSS.
 
-
-## Using with reverse proxy
-When using the Nginx Reverse proxy config from the [Jellyfin docs](https://jellyfin.org/docs/general/networking/nginx.html) the theme might not work by default. (If you are using the subpath config, you can ignore all this.)
-
-Because the config includes Content-Security-Policy which reduces risk of XSS, you need to add the URL from the skin repo and the fonts to the list of allowed external sources.
-
-For example to use Kaleidochromic you need to do [this](https://github.com/CTalvio/Kaleidochromic/blob/main/README.md#using-with-reverse-proxy)
-
-
-## JSON
-  ## Skin Properties
-  - name //The name of the skin
-  - author //The author of the skin
-  - defaultCss //The base css of the skin
-  - options  //An array of options that will modified the skin
-    - ## Options Properties
-    - type //the type of the input (checkBox, number, select, colorPicker)
-    - name // the name of the option
-    - description // the description of the option
-    - css //The css code that will modified the skin $ symbols in this code will be replaced by the value selected by the user (in number, select and color picer)
-    
-    Some option have custom properties:
-    
-    - ## number properties
-      - default //Default value
-      - step //step of the input
-    - ## selector properties
-      - selections //Array of options
-        - ## selections properties
-          - name // name of the option
-          - value // value of the option
-    
-   
-
+- `select`: dropdown with `options` (`[{ "label": "...", "value": "..." }]`) and `default`.
+- `checkbox`: boolean toggle (`default: true | false`). Emits `css` when checked (or substitutes `%value%` with `true`/`false` if present).
+- `color`: color picker (`default`: hex/rgba string).
+- `slider`: range slider (`min`, `max`, optional `step`, `default`).
+- `number`: numeric input (`min`, `max`, optional `step`, `default`).
+- `fontPicker`: font selector (`default`, optional `previewText`).
+- `textarea`: multi-line text/CSS input (`default`).

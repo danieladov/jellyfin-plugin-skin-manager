@@ -1,15 +1,15 @@
 ---
-name: "jellyfin-plugin-tmdbboxsets"
-guid: "bc4aad2e-d3d0-4725-a5e2-fd07949e5b42"
-version: "5" # Please increment with each pull request
-jellyfin_version: "10.5.0" # The earliest binary-compatible version
-owner: "jellyfin"
-nicename: "TMDb Box Sets"
-description: "Automatically create movie box sets based on TMDb collections"
-overview: "Automatically create movie box sets based on TMDb collections"
-category: "Metadata"
+name: "jellyfin-plugin-skin-manager"
+guid: "e9ca8b8e-ca6d-40e7-85dc-58e536df8eb3"
+version: "3.0.0.0"
+jellyfin_version: "12.0.0"
+owner: "danieladov"
+nicename: "Skin Manager"
+description: "Skin Manager helps you browse, customize, preview, import/export, and apply skins for Jellyfin."
+overview: "Browse, customize, and install skins for Jellyfin"
+category: "General"
 artifacts:
-  - "Jellyfin.Plugin.TMDbBoxSets.dll"
+  - "Jellyfin.Plugin.SkinManager.dll"
 build_type: "dotnet"
 dotnet_configuration: "Release"
-dotnet_framework: "netstandard2.1"
+dotnet_framework: "net10.0"

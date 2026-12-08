@@ -1,6 +1,5 @@
 ﻿using MediaBrowser.Model.Plugins;
 using System;
-using System.Collections.Generic;
 
 namespace Jellyfin.Plugin.SkinManager.Configuration
 {
@@ -22,10 +21,10 @@ namespace Jellyfin.Plugin.SkinManager.Configuration
         public PluginConfiguration()
         {
             selectedSkin = "";
-            skinHistory = Array.Empty<String>();
-            userCssHistory = Array.Empty<String>();
-            importedSkins = Array.Empty<String>();
-            skinSources = Array.Empty<String>();
+            skinHistory = Array.Empty<string>();
+            userCssHistory = Array.Empty<string>();
+            importedSkins = Array.Empty<string>();
+            skinSources = Array.Empty<string>();
             officialManifestCache = "";
             officialManifestCachedAt = "";
             officialManifestStatus = "";

@@ -4,6 +4,20 @@ var MainController = class MainController {
         this.skins = [];
         this.currentSkin = null;
         this.appliedSkin = null;
+        this.shellElement = document.getElementById("skinManagerShell");
+        this.workspaceTabPresetsElement = document.getElementById("workspaceTabPresets");
+        this.workspaceTabCustomizeElement = document.getElementById("workspaceTabCustomize");
+        this.workspaceCustomizeCountElement = document.getElementById("workspaceCustomizeCount");
+        this.selectedSkinThumbElement = document.getElementById("selectedSkinThumb");
+        this.selectedSkinNameElement = document.getElementById("selectedSkinName");
+        this.selectedSkinBadgesElement = document.getElementById("selectedSkinBadges");
+        this.selectedSkinMetaElement = document.getElementById("selectedSkinMeta");
+        this.workspaceModeButton = document.getElementById("workspaceModeButton");
+        this.workspaceModeButtonLabel = document.getElementById("workspaceModeButtonLabel");
+        this.presetBrowserPanelElement = document.getElementById("presetBrowserPanel");
+        this.customizePanelBannerElement = document.getElementById("customizePanelBanner");
+        this.customizePanelHintElement = document.getElementById("customizePanelHint");
+        this.activeWorkspaceTab = "presets";
         this.selectElement = document.getElementById("cssOptions");
         this.descriptionElement = document.getElementById("description");
         this.optionsElement = document.getElementById("options");
@@ -17,8 +31,6 @@ var MainController = class MainController {
         this.compatibilityCalloutElement = document.getElementById("skinCompatibilityCallout");
         this.presetBrowserStatusElement = document.getElementById("presetBrowserStatus");
         this.serverVersion = this.detectServerVersionSync();
-        this.heroCurrentSkinElement = document.getElementById("heroCurrentSkin");
-        this.heroCurrentSkinHintElement = document.getElementById("heroCurrentSkinHint");
         this.shareToolsElement = document.getElementById("skinShareTools");
         this.shareParkingElement = document.getElementById("skinShareParking");
         this.exportNameElement = document.getElementById("skinExportName");
@@ -78,6 +90,7 @@ var MainController = class MainController {
             this.injectCurrentSkin(appliedSkin);
             this.rebuildSkinList();
             this.populateSelect();
+            this.setWorkspaceTab(this.activeWorkspaceTab);
             this.showOfficialManifestStatus();
             this.initEventListeners();
             this.isInitialized = true;
@@ -470,11 +483,11 @@ var MainController = class MainController {
             this.currentSkin = null;
             this.descriptionElement.textContent = "No skins available.";
             this.optionsElement.innerHTML = "";
-            this.renderSelectionOverview();
             this.renderPresetSourceFilter();
             this.renderPresetCompatibilityFilter();
             this.renderPresetBrowser();
             this.renderSkinCompatibilityCallout();
+            this.renderSelectedSkinSummary();
             this.setApplyButtonState({ disabled: true });
             return;
         }
@@ -672,8 +685,8 @@ var MainController = class MainController {
             layoutLabel = isWip ? "Modern UI (WIP)" : "Modern UI";
             tone = isWip ? "wip" : "modern";
         } else if (isLegacyOnly) {
-            layoutLabel = "Legacy UI";
-            tone = "legacy";
+            layoutLabel = isWip ? "Legacy UI (WIP)" : "Legacy UI";
+            tone = isWip ? "wip" : "legacy";
         }
 
         return {
@@ -907,6 +920,7 @@ var MainController = class MainController {
         if (skin.author) {
             metaParts.push(`by ${skin.author}`);
         }
+        metaParts.push(this.formatSkinCustomizationSummary(skin));
         meta.textContent = metaParts.join(" · ");
 
         const description = document.createElement("span");
@@ -1063,6 +1077,182 @@ var MainController = class MainController {
         return skin?.name || "Unnamed skin";
     }
 
+    getSkinCustomizationCounts(skin) {
+        const categories = Array.isArray(skin?.categories) ? skin.categories : [];
+        let totalCount = 0;
+        let skinOptionCount = 0;
+
+        categories.forEach(category => {
+            const count = Array.isArray(category?.controls) ? category.controls.length : 0;
+            totalCount += count;
+            if (category?.name !== "Custom CSS") {
+                skinOptionCount += count;
+            }
+        });
+
+        return {
+            totalCount,
+            skinOptionCount,
+            hasSkinOptions: skinOptionCount > 0
+        };
+    }
+
+    formatSkinCustomizationSummary(skin) {
+        const { skinOptionCount } = this.getSkinCustomizationCounts(skin);
+        if (skinOptionCount > 0) {
+            return `${skinOptionCount} ${skinOptionCount === 1 ? "option" : "options"} + CSS`;
+        }
+
+        return "Custom CSS";
+    }
+
+    setWorkspaceTab(tab) {
+        const normalizedTab = tab === "customize" ? "customize" : "presets";
+        this.activeWorkspaceTab = normalizedTab;
+
+        if (this.shellElement) {
+            this.shellElement.dataset.workspaceTab = normalizedTab;
+        }
+
+        const isPresets = normalizedTab === "presets";
+        if (this.workspaceTabPresetsElement) {
+            this.workspaceTabPresetsElement.classList.toggle("is-active", isPresets);
+            this.workspaceTabPresetsElement.setAttribute("aria-selected", isPresets ? "true" : "false");
+        }
+
+        if (this.workspaceTabCustomizeElement) {
+            this.workspaceTabCustomizeElement.classList.toggle("is-active", !isPresets);
+            this.workspaceTabCustomizeElement.setAttribute("aria-selected", !isPresets ? "true" : "false");
+        }
+
+        if (this.presetBrowserPanelElement) {
+            this.presetBrowserPanelElement.hidden = !isPresets;
+        }
+
+        if (this.customizePanelBannerElement) {
+            this.customizePanelBannerElement.hidden = isPresets;
+        }
+
+        this.updateWorkspaceModeButton();
+    }
+
+    updateWorkspaceModeButton() {
+        if (!this.workspaceModeButton) {
+            return;
+        }
+
+        const hasSkin = Boolean(this.currentSkin);
+        this.workspaceModeButton.disabled = !hasSkin;
+
+        if (!this.workspaceModeButtonLabel) {
+            return;
+        }
+
+        if (this.activeWorkspaceTab === "customize") {
+            this.workspaceModeButtonLabel.textContent = "← Presets";
+            return;
+        }
+
+        if (!hasSkin) {
+            this.workspaceModeButtonLabel.textContent = "Customize";
+            return;
+        }
+
+        const { totalCount } = this.getSkinCustomizationCounts(this.currentSkin);
+        this.workspaceModeButtonLabel.textContent = totalCount > 0
+            ? `Customize (${totalCount}) →`
+            : "Customize →";
+    }
+
+    renderSelectedSkinSummary() {
+        const skin = this.currentSkin;
+        const counts = this.getSkinCustomizationCounts(skin);
+
+        if (this.workspaceCustomizeCountElement) {
+            this.workspaceCustomizeCountElement.textContent = String(counts.totalCount);
+        }
+
+        if (this.workspaceTabCustomizeElement) {
+            this.workspaceTabCustomizeElement.disabled = !skin;
+        }
+
+        if (this.selectedSkinThumbElement) {
+            this.clearElement(this.selectedSkinThumbElement);
+            this.selectedSkinThumbElement.classList.remove("presetBrowserThumb-empty");
+
+            const preview = Array.isArray(skin?.previews)
+                ? skin.previews.find(item => item && item.url)
+                : null;
+
+            if (preview) {
+                const image = document.createElement("img");
+                image.src = preview.url;
+                image.alt = "";
+                image.loading = "lazy";
+                this.selectedSkinThumbElement.appendChild(image);
+            } else {
+                this.selectedSkinThumbElement.classList.add("presetBrowserThumb-empty");
+                this.selectedSkinThumbElement.textContent = skin
+                    ? this.getSkinDisplayName(skin).slice(0, 1).toUpperCase()
+                    : "?";
+            }
+        }
+
+        if (this.selectedSkinNameElement) {
+            this.selectedSkinNameElement.textContent = skin
+                ? this.getSkinDisplayName(skin)
+                : "No skin selected";
+        }
+
+        if (this.selectedSkinBadgesElement) {
+            this.clearElement(this.selectedSkinBadgesElement);
+            const compatInfo = this.getSkinCompatibilityInfo(skin);
+            if (skin && compatInfo.hasMetadata) {
+                if (compatInfo.layoutLabel) {
+                    const layoutBadge = document.createElement("span");
+                    layoutBadge.className = `compatBadge compatBadge-${compatInfo.tone}`;
+                    layoutBadge.textContent = compatInfo.layoutLabel;
+                    this.selectedSkinBadgesElement.appendChild(layoutBadge);
+                }
+
+                if (compatInfo.versionLabel) {
+                    const versionBadge = document.createElement("span");
+                    const isOutdated = compatInfo.testedForServer === false;
+                    versionBadge.className = `compatBadge compatBadge-version${isOutdated ? " compatBadge-outdated" : ""}`;
+                    versionBadge.textContent = compatInfo.versionLabel;
+                    this.selectedSkinBadgesElement.appendChild(versionBadge);
+                }
+            }
+        }
+
+        if (this.selectedSkinMetaElement) {
+            if (!skin) {
+                this.selectedSkinMetaElement.textContent = "";
+            } else {
+                const metaParts = [this.getSkinSourceLabel(skin)];
+                if (skin.author) {
+                    metaParts.push(`by ${skin.author}`);
+                }
+                metaParts.push(this.formatSkinCustomizationSummary(skin));
+                this.selectedSkinMetaElement.textContent = metaParts.join(" · ");
+            }
+        }
+
+        if (this.customizePanelHintElement) {
+            if (!skin) {
+                this.customizePanelHintElement.textContent = "Select a preset to customize it.";
+            } else if (counts.hasSkinOptions) {
+                this.customizePanelHintElement.textContent =
+                    `Tuning ${this.getSkinDisplayName(skin)} — changes update the live preview immediately.`;
+            } else {
+                this.customizePanelHintElement.textContent =
+                    `${this.getSkinDisplayName(skin)} has no preset controls, but you can still add Custom CSS below.`;
+            }
+        }
+
+        this.updateWorkspaceModeButton();
+    }
+
     showSkin({ rerenderPresetList = true, preserveScroll = true } = {}) {
         if (!this.currentSkin) {
             return;
@@ -1074,7 +1264,7 @@ var MainController = class MainController {
             this.syncPresetBrowserSelection();
         }
         this.renderSkinDescription();
-        this.renderSelectionOverview();
+        this.renderSelectedSkinSummary();
         this.parkShareTools();
         this.updateExportDefaults();
         this.optionsElement.innerHTML = this.currentSkin.generateHTML();
@@ -1557,21 +1747,8 @@ var MainController = class MainController {
         }
     }
 
-    renderSelectionOverview() {
-        const currentName = this.appliedSkin
-            ? this.extractSkinBaseName(this.appliedSkin.name)
-            : "No skin saved yet";
 
-        if (this.heroCurrentSkinElement) {
-            this.heroCurrentSkinElement.textContent = currentName;
-        }
 
-        if (this.heroCurrentSkinHintElement) {
-            this.heroCurrentSkinHintElement.textContent = this.appliedSkin
-                ? "The most recently applied setup is duplicated at the top of the preset list as a safe starting point."
-                : "Apply any preset once and Skin Manager will keep a recoverable history for you.";
-        }
-    }
 
     async applyCurrentSkin() {
         if (!this.currentSkin) {
@@ -1601,8 +1778,9 @@ var MainController = class MainController {
 
             const appliedSkinName = await this.configController.saveSkin(skinToApply);
             await this.configController.setSelectedSkin(appliedSkinName || skinToApply.name);
+            await this.configController.invalidateBrandingCache();
 
-            window.location.reload(true);
+            window.location.reload();
         } catch (error) {
             console.error("Error applying skin:", error);
             this.setApplyButtonState();
@@ -1639,6 +1817,51 @@ var MainController = class MainController {
         if (this.presetCompatibilityFilterElement) {
             this.presetCompatibilityFilterElement.addEventListener("change", () => {
                 this.handlePresetFilterChanged();
+            });
+        }
+
+        if (this.workspaceTabPresetsElement) {
+            this.workspaceTabPresetsElement.addEventListener("click", () => {
+                this.setWorkspaceTab("presets");
+            });
+        }
+
+        if (this.workspaceTabCustomizeElement) {
+            this.workspaceTabCustomizeElement.addEventListener("click", () => {
+                if (this.currentSkin) {
+                    this.setWorkspaceTab("customize");
+                }
+            });
+        }
+
+        [this.workspaceTabPresetsElement, this.workspaceTabCustomizeElement].forEach(tabButton => {
+            if (!tabButton) {
+                return;
+            }
+            tabButton.addEventListener("keydown", event => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+                    return;
+                }
+                event.preventDefault();
+                const nextTab = this.activeWorkspaceTab === "presets" ? "customize" : "presets";
+                if (nextTab === "customize" && !this.currentSkin) {
+                    return;
+                }
+                this.setWorkspaceTab(nextTab);
+                const targetButton = nextTab === "presets"
+                    ? this.workspaceTabPresetsElement
+                    : this.workspaceTabCustomizeElement;
+                targetButton?.focus();
+            });
+        });
+
+        if (this.workspaceModeButton) {
+            this.workspaceModeButton.addEventListener("click", () => {
+                if (!this.currentSkin) {
+                    return;
+                }
+                const nextTab = this.activeWorkspaceTab === "presets" ? "customize" : "presets";
+                this.setWorkspaceTab(nextTab);
             });
         }
 
