@@ -14,16 +14,16 @@ var SelectControl = window.SelectControl || class SelectControl extends Control 
     }
 
     generateHTML() {
+        const options = Array.isArray(this.options) ? this.options : [];
         return this.renderShell({
             className: "controlCard-select",
             valueHtml: `<span class="valueBadge" id="${this.id}-value">${this.escapeHtml(this.getSelectedOptionLabel())}</span>`,
             inputHtml: `
                 <div class="selectContainer controlSelectContainer">
-                    <select is="emby-select" id="${this.id}" label="${this.label}"">
-                        ${this.options.map(option => `<option value="${this.escapeHtml(option.value)}"
+                    <select is="emby-select" id="${this.id}" label="${this.escapeHtml(this.label || "")}">
+                        ${options.map(option => `<option value="${this.escapeHtml(option.value)}"
                             ${option.value == this.value ? "selected" : ""}>${this.escapeHtml(option.label)}</option>`).join('')}
                     </select>
-                        
                 </div>
             `
         });
@@ -31,6 +31,10 @@ var SelectControl = window.SelectControl || class SelectControl extends Control 
 
     attachEventListeners() {
         const select = document.getElementById(this.id);
+        if (!select) {
+            return;
+        }
+
         const valueBadge = document.getElementById(`${this.id}-value`);
         select.addEventListener('change', (event) => {
             this.value = event.target.value;

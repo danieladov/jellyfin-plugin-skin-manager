@@ -34,7 +34,6 @@ namespace Jellyfin.Plugin.SkinManager
             {
                 "SkinManager",
                 "fontpicker.js",
-                "fontpicker.css",
                 "skin.js",
                 "controls.Control.js",
                 "controls.ColorControl.js",
@@ -67,7 +66,6 @@ namespace Jellyfin.Plugin.SkinManager
                     "SkinManager"   => prefix + "configurationpage.html",
                     "library"       => prefix + "library.html",
                     "history"       => prefix + "history.html",
-                    "fontpicker.css" => prefix + "jquery.fontpicker.min.css",
                     _                => prefix + name
                 },
                 EnableInMainMenu = name.Equals("SkinManager", StringComparison.OrdinalIgnoreCase)

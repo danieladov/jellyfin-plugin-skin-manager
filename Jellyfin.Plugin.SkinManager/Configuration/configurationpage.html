@@ -67,6 +67,13 @@
                                             <select is="emby-select" id="presetSourceFilter"></select>
                                         </div>
                                     </div>
+
+                                    <div class="presetBrowserField">
+                                        <label for="presetCompatibilityFilter">Compatibility</label>
+                                        <div class="selectContainer presetSourceSelectContainer">
+                                            <select is="emby-select" id="presetCompatibilityFilter"></select>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div class="selectContainer skinPickerSelectContainer presetLegacySelect" aria-hidden="true">
@@ -77,6 +84,7 @@
                                 <div class="presetBrowserList" id="presetBrowserList" role="listbox"
                                     aria-label="Available skins"></div>
                                 <div class="fieldDescription skinPickerDescription" id="description"></div>
+                                <div class="skinCompatibilityCallout" id="skinCompatibilityCallout" hidden></div>
 
                                 <button is="emby-button" type="button" class="raised block skinApplyButton" id="setSkin">
                                     <span>Apply Skin</span>
@@ -92,7 +100,7 @@
 
                     <div class="skinShareParking" id="skinShareParking">
                         <div class="skinShareTools" id="skinShareTools" aria-labelledby="skinShareTitle">
-                            <h4 class="skinShareTitle" id="skinShareTitle">Share skins</h4>
+                            <h4 class="skinShareTitle" id="skinShareTitle">Export skin</h4>
                             <div class="skinShareColumns">
                                 <div class="skinShareColumn">
                                     <label for="skinExportName">Export name</label>
@@ -114,21 +122,6 @@
                                     </div>
                                     <p class="skinShareStatus" id="skinExportStatus" aria-live="polite"></p>
                                 </div>
-
-                                <div class="skinShareColumn">
-                                    <label for="skinImportFile">Import skin</label>
-                                    <input class="skinImportFile" id="skinImportFile" type="file"
-                                        accept=".json,application/json">
-
-                                    <textarea class="emby-textarea textarea-mono" id="skinImportText"
-                                        rows="3" placeholder="Paste exported JSON here"></textarea>
-
-                                    <button is="emby-button" type="button" class="raised skinShareButton skinShareButton-primary"
-                                        id="skinImportButton">
-                                        <span>Add to presets</span>
-                                    </button>
-                                    <p class="skinShareStatus" id="skinImportStatus" aria-live="polite"></p>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -136,22 +129,28 @@
             </div>
         </div>
         <script type="text/javascript">
-            console.log("Main page loaded");
-            const setSkinManagerTabs = function () {
-                LibraryMenu.setTabs('skin manager', 0, getTabs);
-            };
-            if (!window.SkinManagerMainViewListener) {
-                window.SkinManagerMainViewListener = function (e) {
-                    if (e.target && e.target.id === 'skinManagerPage') {
-                        setSkinManagerTabs();
-                    }
+            (function () {
+                console.log("Main page loaded");
+                const setSkinManagerTabs = function () {
+                    LibraryMenu.setTabs('skin manager', 0, getTabs);
                 };
-                document.addEventListener('viewshow', window.SkinManagerMainViewListener);
-            }
-            setSkinManagerTabs();
+                if (!window.SkinManagerMainViewListener) {
+                    window.SkinManagerMainViewListener = function (e) {
+                        if (e.target && e.target.id === 'skinManagerPage') {
+                            setSkinManagerTabs();
+                            if (window.SkinManagerMainController && window.SkinManagerMainController.refreshLibraryState) {
+                                window.SkinManagerMainController.refreshLibraryState();
+                            }
+                        }
+                    };
+                    document.addEventListener('viewshow', window.SkinManagerMainViewListener);
+                }
+                setSkinManagerTabs();
 
-            const controller = new MainController("/web/configurationpage?name=skins.json");
-            controller.init();
+                const controller = new MainController("/web/configurationpage?name=skins.json");
+                window.SkinManagerMainController = controller;
+                controller.init();
+            })();
         </script>
     </div>
 </body>

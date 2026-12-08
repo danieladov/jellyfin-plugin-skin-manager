@@ -12,6 +12,7 @@ var LibraryController = class LibraryController {
         this.savedSkinsListElement = document.getElementById("librarySavedSkinsList");
         this.savedSkinsCountElement = document.getElementById("librarySavedSkinsCount");
         this.importFileElement = document.getElementById("libraryImportFile");
+        this.importFileNameElement = document.getElementById("libraryImportFileName");
         this.importTextElement = document.getElementById("libraryImportText");
         this.importButton = document.getElementById("libraryImportButton");
         this.importStatusElement = document.getElementById("libraryImportStatus");
@@ -65,6 +66,7 @@ var LibraryController = class LibraryController {
 
         if (this.importTextElement) {
             this.importTextElement.addEventListener("input", () => {
+                this.setImportFileName(this.importTextElement.value.trim() ? "Pasted JSON" : "No file selected");
                 this.setImportStatus("Ready to import pasted JSON.", "idle");
             });
         }
@@ -126,7 +128,7 @@ var LibraryController = class LibraryController {
         }
 
         if (!this.savedSkins.length) {
-            this.savedSkinsListElement.appendChild(this.createEmptyState("No saved skins yet."));
+            this.savedSkinsListElement.appendChild(this.createEmptyState("No imported skins yet."));
             return;
         }
 
@@ -142,7 +144,7 @@ var LibraryController = class LibraryController {
         const row = this.createElement("div", "libraryListRow");
         const body = this.createElement("div", "libraryListBody");
         const title = this.createElement("div", "libraryListTitle", skin.name || "Unnamed skin");
-        const meta = this.createElement("div", "libraryListMeta", "Saved skin");
+        const meta = this.createElement("div", "libraryListMeta", "Imported skin");
         const description = this.createElement("div", "libraryListDescription", skin.description || "No description.");
         const actions = this.createElement("div", "libraryListActions");
 
@@ -170,9 +172,10 @@ var LibraryController = class LibraryController {
             await this.configController.deleteImportedSkin(skin.name);
             this.savedSkins = await this.configController.loadImportedSkins();
             this.renderSavedSkins();
+            this.notifyLibraryChanged("importedSkins");
             this.setImportStatus(`${skin.name} deleted.`, "success");
         } catch (error) {
-            console.error("Unable to delete saved skin:", error);
+            console.error("Unable to delete imported skin:", error);
             this.setImportStatus(error.message || "Unable to delete this skin.", "error");
         }
     }
@@ -203,8 +206,11 @@ var LibraryController = class LibraryController {
     handleImportFile(event) {
         const file = event?.target?.files?.[0];
         if (!file) {
+            this.setImportFileName("No file selected");
             return;
         }
+
+        this.setImportFileName(file.name);
 
         if (file.size > ConfigController.MAX_IMPORT_SIZE) {
             this.setImportStatus("This file is too large to import.", "error");
@@ -247,8 +253,10 @@ var LibraryController = class LibraryController {
             if (this.importFileElement) {
                 this.importFileElement.value = "";
             }
+            this.setImportFileName("No file selected");
             this.renderSavedSkins();
-            this.setImportStatus(`${savedSkin.name} added to Saved Skins.`, "success");
+            this.notifyLibraryChanged("importedSkins");
+            this.setImportStatus(`${savedSkin.name} added to Imported Skins.`, "success");
         } catch (error) {
             console.error("Unable to import skin:", error);
             this.setImportStatus(error.message || "This skin could not be imported.", "error");
@@ -269,6 +277,7 @@ var LibraryController = class LibraryController {
                 this.sourceUrlElement.value = "";
             }
             this.renderSources();
+            this.notifyLibraryChanged("sources");
             this.setSourceStatus(`${source.name} added.`, "success");
             await this.refreshSource(source);
         } catch (error) {
@@ -420,6 +429,7 @@ var LibraryController = class LibraryController {
         await this.configController.updateSkinSource(source.id, { enabled: !source.enabled });
         this.sources = await this.configController.loadSkinSources();
         this.renderSources();
+        this.notifyLibraryChanged("sources");
     }
 
     async removeSource(source) {
@@ -430,6 +440,7 @@ var LibraryController = class LibraryController {
         await this.configController.removeSkinSource(source.id);
         this.sources = await this.configController.loadSkinSources();
         this.renderSources();
+        this.notifyLibraryChanged("sources");
     }
 
     async refreshEnabledSources({ silent = false } = {}) {
@@ -462,6 +473,7 @@ var LibraryController = class LibraryController {
             const manifest = await this.configController.loadOfficialSkinManifest(ConfigController.DEFAULT_BACKUP_MANIFEST_URL);
             this.officialManifestStatus = await this.configController.loadOfficialManifestStatus();
             this.renderOfficialSource();
+            this.notifyLibraryChanged("officialManifest", { manifest });
 
             const state = manifest.loadMode === "remote" ? "success" : "idle";
             this.setSourceStatus(this.getOfficialRefreshMessage(manifest), state);
@@ -514,6 +526,7 @@ var LibraryController = class LibraryController {
         if (render) {
             this.renderSources();
         }
+        this.notifyLibraryChanged("sources");
     }
 
     createActionButton(label, onClick) {
@@ -550,6 +563,14 @@ var LibraryController = class LibraryController {
         this.setStatus(this.importStatusElement, message, state);
     }
 
+    setImportFileName(name) {
+        if (!this.importFileNameElement) {
+            return;
+        }
+
+        this.importFileNameElement.textContent = name || "No file selected";
+    }
+
     setSourceStatus(message, state = "idle") {
         this.setStatus(this.sourceStatusElement, message, state);
     }
@@ -561,6 +582,12 @@ var LibraryController = class LibraryController {
 
         element.textContent = message || "";
         element.dataset.state = state;
+    }
+
+    notifyLibraryChanged(kind, extra = {}) {
+        document.dispatchEvent(new CustomEvent("skinmanager-librarychanged", {
+            detail: { kind, ...extra }
+        }));
     }
 
     cleanText(value) {

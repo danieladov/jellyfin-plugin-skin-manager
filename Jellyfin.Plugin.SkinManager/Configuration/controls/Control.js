@@ -12,7 +12,11 @@ var Control = window.Control || class Control {
     }
 
     generateCSS() {
-        return this.css.split("%value%").join(this.value);
+        if (!this.css) {
+            return "";
+        }
+
+        return this.css.split("%value%").join(this.value ?? "");
     }
 
     escapeHtml(value) {
@@ -33,19 +37,16 @@ var Control = window.Control || class Control {
         return formatted || "Default";
     }
 
-    renderShell({ inputHtml, valueHtml = "", description = this.getDescription(), className = "" }) {
+    renderShell({ inputHtml, description = this.getDescription(), className = "" }) {
         const helperHtml = description
             ? `<p class="controlDescription">${this.escapeHtml(description)}</p>`
             : "";
-        const valueBlock = valueHtml
-            ? `<div class="controlValue">${valueHtml}</div>`
-            : "";
-            
+        const sectionClass = className ? ` class="${this.escapeHtml(className)}"` : "";
+
         return `
-            <section class=" ${className}">
+            <section${sectionClass}>
                 ${inputHtml}
-                <span class="">${helperHtml}</span>
-                
+                ${helperHtml}
             </section>
         `;
     }

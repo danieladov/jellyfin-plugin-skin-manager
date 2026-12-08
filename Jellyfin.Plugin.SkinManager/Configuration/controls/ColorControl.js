@@ -17,13 +17,14 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
                 </span>
             `,
             inputHtml: `
+                <label class="inputLabel inputLabelUnfocused" for="${this.id}">${this.escapeHtml(this.label || "Color")}</label>
                 <input
                     class="color"
                     type="text"
                     id="${this.id}"
                     name="${this.id}"
                     value="${safeValue}"
-                    data-css="${this.css}"
+                    data-css="${this.escapeHtml(this.css)}"
                 />
             `
         });
@@ -34,7 +35,20 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
     }
 
     initColorpicker() {
-        const $el = $("#" + this.id);
+        const input = document.getElementById(this.id);
+        if (!input || typeof window.jQuery === "undefined") {
+            return;
+        }
+
+        const $el = window.jQuery(input);
+        if (!$el.length || typeof $el.spectrum !== "function") {
+            return;
+        }
+
+        const notifyChange = () => {
+            input.value = this.value;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        };
 
         $el.spectrum({
             color: this.value,
@@ -50,6 +64,7 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
             move: (color) => {
                 this.value = this._formatColor(color);
                 this.updateValueBadge();
+                notifyChange();
             },
             show: function () {
 
@@ -63,7 +78,7 @@ var ColorControl = window.ColorControl || class ColorControl extends Control {
             change: (color) => {
                 this.value = this._formatColor(color);
                 this.updateValueBadge();
-                $el.val(this.value).trigger("input");
+                notifyChange();
             },
             palette: [
                 ["rgb(0, 0, 0)", "rgb(67, 67, 67)", "rgb(102, 102, 102)",

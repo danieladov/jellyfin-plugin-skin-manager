@@ -287,11 +287,12 @@ input#favcolor {
 .previewViewport {
     position: relative;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(0, 0, 0, 0.35);
-    min-height: 170px;
-    max-height: 220px;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 32 / 9;
 }
 
 .previewTrack {
@@ -304,32 +305,43 @@ input#favcolor {
 .previewSection[data-has-previews="false"] .previewViewport {
     min-height: 110px;
     max-height: none;
+    aspect-ratio: auto;
 }
 
 .previewSlide {
     flex: 0 0 100%;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    height: 100%;
+    min-width: 0;
+}
+
+.previewSlide[data-count="1"] {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.previewSlideItem {
+    min-width: 0;
+    min-height: 0;
 }
 
 .previewSlide-imgWrapper {
-    flex: 1;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .previewSlide img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    object-position: center center;
     display: block;
-}
-
-.previewSlide-label {
-    padding: 8px 10px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    background: rgba(0, 0, 0, 0.25);
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .previewCaption {
@@ -2310,14 +2322,9 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
 }
 
 #skinManagerPage .previewViewport {
-    min-height: 220px;
-    max-height: 280px;
-    border-radius: 16px;
-}
-
-#skinManagerPage .previewSlide-label {
-    padding: 10px 12px;
-    font-size: 0.92rem;
+    min-height: 0;
+    max-height: none;
+    border-radius: 10px;
 }
 
 #skinManagerPage .previewDots {
@@ -2444,8 +2451,8 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
     }
 
     #skinManagerPage .previewViewport {
-        min-height: 180px;
-        max-height: 220px;
+        min-height: 0;
+        max-height: none;
     }
 
     #skinManagerPage .livePreviewFrameWrapper {
@@ -2651,7 +2658,7 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
 
 #skinManagerPage .skinShareColumns {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
 }
 
@@ -2687,8 +2694,7 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
     margin-top: 2px;
 }
 
-#skinManagerPage .skinShareActions .emby-button,
-#skinManagerPage #skinImportButton {
+#skinManagerPage .skinShareActions .emby-button {
     min-height: 36px;
     margin: 0;
 }
@@ -2707,14 +2713,6 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
     background: #1b2128 !important;
 }
 
-#skinManagerPage .skinShareButton-primary {
-    background: #303030 !important;
-}
-
-#skinManagerPage .skinShareButton-primary:hover {
-    background: #383838 !important;
-}
-
 #skinManagerPage .skinShareButton[disabled] {
     background: #111418 !important;
     color: rgba(255, 255, 255, 0.46) !important;
@@ -2729,21 +2727,6 @@ See http://bgrins.github.io/spectrum/themes/ for instructions.
 #skinManagerPage .skinShareActions .skinShareButton {
     flex: 1 1 0;
     min-width: 0;
-}
-
-#skinManagerPage #skinImportButton {
-    width: 100%;
-    margin-top: 2px;
-}
-
-#skinManagerPage .skinImportFile {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.025);
-    color: rgba(255, 255, 255, 0.9);
-    box-sizing: border-box;
 }
 
 #skinManagerPage .skinShareStatus {
@@ -3677,7 +3660,7 @@ body.skinPreviewFullscreenActive {
 
 #skinManagerPage .presetBrowserToolbar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(150px, 190px);
+    grid-template-columns: minmax(0, 1fr) minmax(135px, 175px) minmax(165px, 220px);
     gap: 10px;
     align-items: end;
 }
@@ -3808,6 +3791,14 @@ body.skinPreviewFullscreenActive {
     gap: 3px;
 }
 
+#skinManagerPage .presetBrowserRowHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
 #skinManagerPage .presetBrowserRowTitle {
     color: #fff;
     font-size: 0.94rem;
@@ -3816,6 +3807,91 @@ body.skinPreviewFullscreenActive {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
+}
+
+#skinManagerPage .presetBrowserRowBadges {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+#skinManagerPage .compatBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+#skinManagerPage .compatBadge-modern {
+    background: rgba(66, 186, 114, 0.16);
+    border-color: rgba(66, 186, 114, 0.38);
+    color: #8adf9f;
+}
+
+#skinManagerPage .compatBadge-wip {
+    background: rgba(245, 194, 107, 0.15);
+    border-color: rgba(245, 194, 107, 0.38);
+    color: #f5c26b;
+}
+
+#skinManagerPage .compatBadge-legacy {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.78);
+}
+
+#skinManagerPage .compatBadge-version {
+    background: rgba(0, 164, 220, 0.12);
+    border-color: rgba(0, 164, 220, 0.28);
+    color: #7cd4f5;
+}
+
+#skinManagerPage .compatBadge-outdated {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.58);
+}
+
+#skinManagerPage .skinCompatibilityCallout {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+#skinManagerPage .skinCompatibilityCallout[hidden] {
+    display: none;
+}
+
+#skinManagerPage .skinCompatibilityCallout-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+#skinManagerPage .skinCompatibilityCallout-version {
+    color: var(--sm-text-soft);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+#skinManagerPage .skinCompatibilityCallout-note {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 0.84rem;
+    line-height: 1.45;
 }
 
 #skinManagerPage .presetBrowserRowMeta,
@@ -3838,9 +3914,27 @@ body.skinPreviewFullscreenActive {
     line-height: 1.5;
 }
 
+@media (max-width: 860px) {
+    #skinManagerPage .presetBrowserToolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #skinManagerPage .presetBrowserToolbar .presetBrowserField:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
 @media (max-width: 700px) {
     #skinManagerPage .presetBrowserToolbar {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    #skinManagerPage .presetBrowserToolbar .presetBrowserField:first-child {
+        grid-column: auto;
+    }
+
+    #skinManagerPage .presetBrowserRowHeader {
+        flex-wrap: wrap;
     }
 
     #skinManagerPage .presetBrowserList {
@@ -3979,9 +4073,12 @@ body.skinPreviewFullscreenActive {
 
 #libraryPage .libraryImportGrid {
     display: grid;
-    grid-template-columns: minmax(220px, 0.7fr) minmax(280px, 1.3fr) auto;
+    grid-template-columns: minmax(240px, 320px) minmax(320px, 1fr);
+    grid-template-areas:
+        "file editor"
+        "actions editor";
     gap: 12px;
-    align-items: end;
+    align-items: start;
 }
 
 #libraryPage .libraryImportField,
@@ -3995,6 +4092,7 @@ body.skinPreviewFullscreenActive {
 
 #libraryPage .libraryToolbar label,
 #libraryPage .libraryImportField label,
+#libraryPage .libraryImportEditor label,
 #libraryPage .librarySourceField label {
     margin: 0;
     color: rgba(255, 255, 255, 0.9);
@@ -4014,19 +4112,76 @@ body.skinPreviewFullscreenActive {
 }
 
 #libraryPage .libraryImportGrid .emby-textarea {
-    min-height: 82px;
+    min-height: 132px;
     resize: vertical;
 }
 
 #libraryPage .libraryFileInput {
-    width: 100%;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#libraryPage .libraryImportFilePane {
+    grid-area: file;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+#libraryPage .libraryImportEditor {
+    grid-area: editor;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+#libraryPage .libraryImportActions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+}
+
+#libraryPage .libraryFileButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 40px;
-    padding: 8px 10px;
+    padding: 0 12px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.18);
-    color: #fff;
+    background: #151a20;
+    color: #f4f4f4;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 700;
     box-sizing: border-box;
+}
+
+#libraryPage .libraryFileButton:hover {
+    background: #1b2128;
+}
+
+#libraryPage .libraryFileInput:focus + .libraryFileButton,
+#libraryPage .libraryFileInput:focus-visible + .libraryFileButton {
+    outline: 2px solid rgba(0, 164, 220, 0.42);
+    outline-offset: 2px;
+}
+
+#libraryPage .libraryFileName {
+    min-width: 0;
+    color: var(--sm-text-soft);
+    font-size: 0.88rem;
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 #libraryPage .libraryPrimaryButton,
@@ -4179,6 +4334,17 @@ body.skinPreviewFullscreenActive {
     #libraryPage .librarySourceForm,
     #libraryPage .libraryImportGrid {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    #libraryPage .libraryImportGrid {
+        grid-template-areas:
+            "file"
+            "editor"
+            "actions";
+    }
+
+    #libraryPage .libraryImportGrid .emby-textarea {
+        min-height: 112px;
     }
 
     #libraryPage .libraryPrimaryButton {

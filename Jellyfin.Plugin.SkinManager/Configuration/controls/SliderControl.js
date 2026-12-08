@@ -3,20 +3,25 @@ var SliderControl = window.SliderControl || class SliderControl extends Control 
         super(config);
         this.min = config.min;
         this.max = config.max;
+        this.step = config.step;
         this.type = 'slider';
     }
 
     generateHTML() {
+        const minAttr = this.min !== undefined && this.min !== null && this.min !== "" ? ` min="${this.escapeHtml(this.min)}"` : "";
+        const maxAttr = this.max !== undefined && this.max !== null && this.max !== "" ? ` max="${this.escapeHtml(this.max)}"` : "";
+        const stepAttr = this.step !== undefined && this.step !== null && this.step !== "" ? ` step="${this.escapeHtml(this.step)}"` : "";
+
         return this.renderShell({
             className: "controlCard-slider",
-            valueHtml: `<span class="valueBadge" id="${this.id}-value">${this.formatValueLabel()}</span>`,
             inputHtml: `
                 <div class="sliderField">
-                    <input type="range" class="slider" value="${this.value}" data-css="${this.css}" id="${this.id}" min="${this.min}" max="${this.max}">
+                    <label class="inputLabel inputLabelUnfocused" for="${this.id}">${this.escapeHtml(this.label || "Value")}</label>
+                    <input type="range" class="slider" value="${this.escapeHtml(this.value)}" data-css="${this.escapeHtml(this.css)}" id="${this.id}"${minAttr}${maxAttr}${stepAttr}>
                     <div class="sliderMeta">
-                        <span>${this.min}</span>
-                        <span>Current value</span>
-                        <span>${this.max}</span>
+                        <span>${this.escapeHtml(this.min ?? "")}</span>
+                        <span id="${this.id}-value">${this.escapeHtml(this.formatValueLabel())}</span>
+                        <span>${this.escapeHtml(this.max ?? "")}</span>
                     </div>
                 </div>
             `
@@ -25,6 +30,10 @@ var SliderControl = window.SliderControl || class SliderControl extends Control 
 
     attachEventListeners() {
         const slider = document.getElementById(this.id);
+        if (!slider) {
+            return;
+        }
+
         const valueBadge = document.getElementById(`${this.id}-value`);
         slider.addEventListener('input', (event) => {
             this.value = event.target.value;

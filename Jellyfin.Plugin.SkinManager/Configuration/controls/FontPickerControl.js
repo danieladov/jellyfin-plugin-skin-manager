@@ -25,6 +25,7 @@ var FontPickerControl = window.FontPickerControl || class FontPickerControl exte
                     is="emby-input"
                     type="text"
                     class="fontPickerInput"
+                    label="${this.escapeHtml(this.label || "")}"
                     id="${this.id}"
                     name="${this.id}"
                     value="${safeValue}"
@@ -59,7 +60,12 @@ var FontPickerControl = window.FontPickerControl || class FontPickerControl exte
             const $input = window.jQuery ? window.jQuery(input) : null;
             if ($input && $input.fontpicker) {
                 $input.fontpicker({ variants: true });
-                $input.on('change', (event) => updatePreview(event.target.value));
+                $input.on('change', (event) => {
+                    updatePreview(event.target.value);
+                    if (!event.originalEvent) {
+                        input.dispatchEvent(new Event("input", { bubbles: true }));
+                    }
+                });
             }
 
             input.addEventListener('input', (event) => updatePreview(event.target.value));

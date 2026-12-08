@@ -13,7 +13,10 @@ var MainController = class MainController {
         this.presetBrowserListElement = document.getElementById("presetBrowserList");
         this.presetSearchElement = document.getElementById("presetSearch");
         this.presetSourceFilterElement = document.getElementById("presetSourceFilter");
+        this.presetCompatibilityFilterElement = document.getElementById("presetCompatibilityFilter");
+        this.compatibilityCalloutElement = document.getElementById("skinCompatibilityCallout");
         this.presetBrowserStatusElement = document.getElementById("presetBrowserStatus");
+        this.serverVersion = this.detectServerVersionSync();
         this.heroCurrentSkinElement = document.getElementById("heroCurrentSkin");
         this.heroCurrentSkinHintElement = document.getElementById("heroCurrentSkinHint");
         this.shareToolsElement = document.getElementById("skinShareTools");
@@ -23,10 +26,6 @@ var MainController = class MainController {
         this.exportDownloadButton = document.getElementById("skinExportDownload");
         this.exportCopyButton = document.getElementById("skinExportCopy");
         this.exportStatusElement = document.getElementById("skinExportStatus");
-        this.importFileElement = document.getElementById("skinImportFile");
-        this.importTextElement = document.getElementById("skinImportText");
-        this.importButton = document.getElementById("skinImportButton");
-        this.importStatusElement = document.getElementById("skinImportStatus");
         this.configController = new ConfigController();
         this.bundledSkins = [];
         this.importedSkins = [];
@@ -34,8 +33,14 @@ var MainController = class MainController {
         this.skinSources = [];
         this.officialManifest = null;
         this.officialManifestStatus = null;
+        this.officialManifestSignature = "";
+        this.importedSkinsSignature = "";
+        this.skinSourcesSignature = "";
+        this.isInitialized = false;
+        this.libraryRefreshPromise = null;
+        this.libraryChangedHandler = null;
+        this.viewShowHandler = null;
         this.currentSetupSkin = null;
-        this.pendingImportedSkin = null;
         this.previewState = { index: 0, count: 0 };
         this.livePreviewTimer = null;
         this.previewExpanded = false;
@@ -46,19 +51,28 @@ var MainController = class MainController {
 
     async init() {
         try {
-            const [officialManifest, appliedSkin, importedSkins, skinSources] = await Promise.all([
+            const [officialManifest, appliedSkin, importedSkins, skinSources, serverVersion] = await Promise.all([
                 this.configController.loadOfficialSkinManifest(this.jsonUrl),
                 this.loadCurrentSkinFromHistory(),
                 this.configController.loadImportedSkins(),
-                this.configController.loadSkinSources()
+                this.configController.loadSkinSources(),
+                this.loadServerVersion()
             ]);
+
+            if (serverVersion) {
+                this.serverVersion = serverVersion;
+            }
 
             this.appliedSkin = appliedSkin;
             this.importedSkins = importedSkins;
             this.skinSources = skinSources;
+            this.importedSkinsSignature = this.createImportedSkinsSignature(importedSkins);
+            this.skinSourcesSignature = this.createSkinSourcesSignature(skinSources);
             this.officialManifest = officialManifest;
+            const savedOfficialStatus = await this.configController.loadOfficialManifestStatus();
+            this.officialManifestSignature = this.createOfficialManifestSignature(savedOfficialStatus);
             this.officialManifestStatus = this.createOfficialManifestStatus(officialManifest)
-                || this.createOfficialManifestStatus(await this.configController.loadOfficialManifestStatus());
+                || this.createOfficialManifestStatus(savedOfficialStatus);
             this.loadSkins(officialManifest);
             this.addImportedSkins(importedSkins);
             this.injectCurrentSkin(appliedSkin);
@@ -66,6 +80,7 @@ var MainController = class MainController {
             this.populateSelect();
             this.showOfficialManifestStatus();
             this.initEventListeners();
+            this.isInitialized = true;
             this.loadSourceSkins().catch(error => {
                 console.warn("Could not load manifest skins:", error);
                 this.setPresetBrowserStatus("Some manifest sources could not be loaded.", "error");
@@ -227,8 +242,127 @@ var MainController = class MainController {
         this.importedSkins = uniqueImportedSkins.map(skin => this.setSkinMeta(skin, {
             sourceType: "imported",
             sourceId: "imported",
-            sourceName: "Saved skins"
+            sourceName: "Imported skins"
         }));
+    }
+
+    createImportedSkinsSignature(importedSkins) {
+        return JSON.stringify((Array.isArray(importedSkins) ? importedSkins : [])
+            .map(skin => this.configController.toPlainSkin(skin)));
+    }
+
+    createSkinSourcesSignature(skinSources) {
+        return JSON.stringify((Array.isArray(skinSources) ? skinSources : [])
+            .map(source => ({
+                id: source?.id || "",
+                name: source?.name || "",
+                url: source?.url || "",
+                enabled: source?.enabled !== false,
+                status: source?.status || "",
+                lastCheckedAt: source?.lastCheckedAt || "",
+                skinCount: Number.isFinite(Number(source?.skinCount)) ? Number(source.skinCount) : 0,
+                manifestName: source?.manifestName || "",
+                manifestDescription: source?.manifestDescription || ""
+            })));
+    }
+
+    createOfficialManifestSignature(status) {
+        return JSON.stringify({
+            status: status?.status || "",
+            loadMode: status?.loadMode || "",
+            lastCheckedAt: status?.lastCheckedAt || "",
+            cachedAt: status?.cachedAt || "",
+            skinCount: Number.isFinite(Number(status?.skinCount)) ? Number(status.skinCount) : 0,
+            message: status?.message || ""
+        });
+    }
+
+    async applyOfficialManifestUpdate(manifest) {
+        if (!manifest) {
+            return;
+        }
+
+        const previousSelection = this.currentSkin;
+        const savedOfficialStatus = await this.configController.loadOfficialManifestStatus();
+        this.officialManifest = manifest;
+        this.officialManifestSignature = this.createOfficialManifestSignature(savedOfficialStatus);
+        this.officialManifestStatus = this.createOfficialManifestStatus(manifest)
+            || this.createOfficialManifestStatus(savedOfficialStatus);
+        this.loadSkins(manifest);
+        this.rebuildSkinList();
+        this.populateSelect(previousSelection);
+        this.showOfficialManifestStatus();
+    }
+
+    refreshLibraryState() {
+        if (!this.isInitialized) {
+            return Promise.resolve();
+        }
+
+        if (this.libraryRefreshPromise) {
+            return this.libraryRefreshPromise;
+        }
+
+        this.libraryRefreshPromise = this.refreshLibraryStateInternal()
+            .finally(() => {
+                this.libraryRefreshPromise = null;
+            });
+
+        return this.libraryRefreshPromise;
+    }
+
+    async refreshLibraryStateInternal() {
+        try {
+            const [importedSkins, skinSources, officialStatus] = await Promise.all([
+                this.configController.loadImportedSkins(),
+                this.configController.loadSkinSources(),
+                this.configController.loadOfficialManifestStatus()
+            ]);
+
+            const importedSignature = this.createImportedSkinsSignature(importedSkins);
+            const sourcesSignature = this.createSkinSourcesSignature(skinSources);
+            const officialSignature = this.createOfficialManifestSignature(officialStatus);
+            const importedChanged = importedSignature !== this.importedSkinsSignature;
+            const sourcesChanged = sourcesSignature !== this.skinSourcesSignature;
+            const officialChanged = officialSignature !== this.officialManifestSignature;
+
+            if (!importedChanged && !sourcesChanged && !officialChanged) {
+                return;
+            }
+
+            const previousSelection = this.currentSkin;
+
+            if (officialChanged) {
+                const updatedManifest = await this.configController.loadOfficialSkinManifest(this.jsonUrl);
+                const latestOfficialStatus = await this.configController.loadOfficialManifestStatus();
+                this.officialManifest = updatedManifest;
+                this.officialManifestSignature = this.createOfficialManifestSignature(latestOfficialStatus);
+                this.officialManifestStatus = this.createOfficialManifestStatus(updatedManifest)
+                    || this.createOfficialManifestStatus(latestOfficialStatus);
+                this.loadSkins(updatedManifest);
+            }
+
+            if (importedChanged) {
+                this.addImportedSkins(importedSkins);
+                this.importedSkinsSignature = importedSignature;
+            }
+
+            if (sourcesChanged) {
+                this.skinSources = skinSources;
+                this.skinSourcesSignature = sourcesSignature;
+                this.sourceSkins = [];
+            }
+
+            this.rebuildSkinList();
+            this.populateSelect(previousSelection);
+            this.showOfficialManifestStatus();
+
+            if (sourcesChanged) {
+                await this.loadSourceSkins();
+            }
+        } catch (error) {
+            console.warn("Could not refresh library skins:", error);
+        }
     }
 
     injectCurrentSkin(currentSkin) {
@@ -250,7 +384,23 @@ var MainController = class MainController {
         plainSkin.description = plainSkin.description || "This is the setup currently applied on your server, including saved overrides.";
 
         if (Array.isArray(plainSkin.categories)) {
-            plainSkin.categories = plainSkin.categories.filter(cat => cat && cat.name !== "Custom CSS");
+            let hasCustomCss = false;
+            plainSkin.categories = plainSkin.categories.filter(cat => {
+                if (!cat) {
+                    return false;
+                }
+
+                if (cat.name !== "Custom CSS") {
+                    return true;
+                }
+
+                if (hasCustomCss) {
+                    return false;
+                }
+
+                hasCustomCss = true;
+                return true;
+            });
         }
 
         const currentSetupSkin = new Skin(plainSkin);
@@ -303,9 +453,7 @@ var MainController = class MainController {
             return;
         }
 
-        this.setSkinButtonLabel.textContent = this.currentSkin?.isExternal
-            ? "Apply & Save"
-            : "Apply Skin";
+        this.setSkinButtonLabel.textContent = "Apply Skin";
     }
 
     populateSelect(selectedSkin = null) {
@@ -324,7 +472,9 @@ var MainController = class MainController {
             this.optionsElement.innerHTML = "";
             this.renderSelectionOverview();
             this.renderPresetSourceFilter();
+            this.renderPresetCompatibilityFilter();
             this.renderPresetBrowser();
+            this.renderSkinCompatibilityCallout();
             this.setApplyButtonState({ disabled: true });
             return;
         }
@@ -366,7 +516,7 @@ var MainController = class MainController {
             { value: "all", label: "All sources" },
             ...(this.currentSetupSkin ? [{ value: "current", label: "Current setup" }] : []),
             { value: "official", label: "Official" },
-            ...(this.importedSkins.length ? [{ value: "imported", label: "Saved skins" }] : []),
+            ...(this.importedSkins.length ? [{ value: "imported", label: "Imported skins" }] : []),
             ...this.skinSources
                 .filter(source => source && source.enabled !== false)
                 .map(source => ({
@@ -388,17 +538,234 @@ var MainController = class MainController {
             : "all";
     }
 
-    renderPresetBrowser() {
+    detectServerVersionSync() {
+        try {
+            if (typeof ApiClient === "undefined" || !ApiClient) {
+                return "";
+            }
+
+            if (typeof ApiClient.serverVersion === "function") {
+                return this.cleanText(ApiClient.serverVersion());
+            }
+
+            return this.cleanText(ApiClient._serverVersion);
+        } catch (error) {
+            return "";
+        }
+    }
+
+    async loadServerVersion() {
+        if (this.serverVersion) {
+            return this.serverVersion;
+        }
+
+        try {
+            if (typeof ApiClient !== "undefined" && ApiClient && typeof ApiClient.getPublicSystemInfo === "function") {
+                const info = await ApiClient.getPublicSystemInfo();
+                return this.cleanText(info?.Version);
+            }
+        } catch (error) {
+            console.warn("Could not detect Jellyfin server version:", error);
+        }
+
+        return "";
+    }
+
+    parseVersionParts(version) {
+        const cleaned = this.cleanText(version);
+        if (!cleaned) {
+            return [];
+        }
+
+        const match = cleaned.match(/\d+(?:\.\d+)*/);
+        if (!match) {
+            return [];
+        }
+
+        return match[0].split(".").map(part => parseInt(part, 10)).filter(num => !Number.isNaN(num));
+    }
+
+    isVersionAtMost(version, maxVersion) {
+        const current = this.parseVersionParts(version);
+        const bound = this.parseVersionParts(maxVersion);
+        if (!current.length || !bound.length) {
+            return null;
+        }
+
+        for (let i = 0; i < bound.length; i += 1) {
+            const left = current[i] ?? 0;
+            const right = bound[i];
+            if (left < right) {
+                return true;
+            }
+            if (left > right) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    isVersionAtLeast(version, minVersion) {
+        const current = this.parseVersionParts(version);
+        const bound = this.parseVersionParts(minVersion);
+        if (!current.length || !bound.length) {
+            return null;
+        }
+
+        for (let i = 0; i < bound.length; i += 1) {
+            const left = current[i] ?? 0;
+            const right = bound[i];
+            if (left > right) {
+                return true;
+            }
+            if (left < right) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    formatShortServerVersion(version = this.serverVersion) {
+        const parts = this.parseVersionParts(version);
+        if (!parts.length) {
+            return "";
+        }
+
+        return parts[0] >= 12 ? String(parts[0]) : parts.slice(0, 2).join(".");
+    }
+
+    isModernDefaultServer(version = this.serverVersion) {
+        const parts = this.parseVersionParts(version);
+        return parts.length > 0 && parts[0] >= 12;
+    }
+
+    getSkinCompatibilityInfo(skin) {
+        const compatibility = skin?.compatibility && typeof skin.compatibility === "object"
+            ? skin.compatibility
+            : null;
+        const layouts = Array.isArray(compatibility?.layouts) ? compatibility.layouts : [];
+        const minVersion = this.cleanText(compatibility?.minVersion);
+        const testedUpTo = this.cleanText(compatibility?.testedUpTo);
+        const note = this.cleanText(compatibility?.note);
+        const status = this.cleanText(compatibility?.status).toLowerCase() || (compatibility ? "verified" : "unknown");
+        const hasMetadata = Boolean(compatibility && (layouts.length || minVersion || testedUpTo || note));
+        const supportsModern = layouts.includes("modern");
+        const supportsLegacy = layouts.includes("legacy");
+        const supportsTv = layouts.includes("tv");
+        const isLegacyOnly = !supportsModern && (supportsLegacy || supportsTv);
+        const isWip = status === "wip";
+
+        let testedForServer = null;
+        if (this.serverVersion && testedUpTo) {
+            const withinMax = this.isVersionAtMost(this.serverVersion, testedUpTo);
+            const withinMin = minVersion ? this.isVersionAtLeast(this.serverVersion, minVersion) : true;
+            if (withinMax !== null && withinMin !== null) {
+                testedForServer = withinMax && withinMin;
+            }
+        }
+
+        let layoutLabel = "";
+        let tone = "unknown";
+        if (supportsModern) {
+            layoutLabel = isWip ? "Modern UI (WIP)" : "Modern UI";
+            tone = isWip ? "wip" : "modern";
+        } else if (isLegacyOnly) {
+            layoutLabel = "Legacy UI";
+            tone = "legacy";
+        }
+
+        return {
+            hasMetadata,
+            minVersion,
+            testedUpTo,
+            layouts,
+            status,
+            note,
+            supportsModern,
+            supportsLegacy,
+            supportsTv,
+            isLegacyOnly,
+            isWip,
+            testedForServer,
+            layoutLabel,
+            tone,
+            versionLabel: testedUpTo ? `JF ${testedUpTo}` : ""
+        };
+    }
+
+    renderPresetCompatibilityFilter() {
+        if (!this.presetCompatibilityFilterElement) {
+            return;
+        }
+
+        const selectedValue = this.presetCompatibilityFilterElement.value || "all";
+        const shortServerVersion = this.formatShortServerVersion();
+        const modernLabel = this.isModernDefaultServer()
+            ? "Modern UI (Recommended)"
+            : "Modern UI";
+        const hasUnknownSkins = this.skins.some(skin => !this.getSkinCompatibilityInfo(skin).hasMetadata);
+
+        const options = [
+            { value: "all", label: "All skins" },
+            { value: "modern", label: modernLabel },
+            { value: "modern-verified", label: "Modern UI (Verified)" },
+            { value: "legacy", label: "Legacy UI only" },
+            ...(shortServerVersion ? [{ value: "server-tested", label: `Tested on JF ${shortServerVersion}` }] : []),
+            ...(hasUnknownSkins ? [{ value: "unknown", label: "Not specified" }] : [])
+        ];
+
+        this.presetCompatibilityFilterElement.innerHTML = "";
+        options.forEach(optionData => {
+            const option = document.createElement("option");
+            option.value = optionData.value;
+            option.textContent = optionData.label;
+            this.presetCompatibilityFilterElement.appendChild(option);
+        });
+
+        this.presetCompatibilityFilterElement.value = options.some(option => option.value === selectedValue)
+            ? selectedValue
+            : "all";
+    }
+
+    matchesCompatibilityFilter(skin, filterValue) {
+        if (!filterValue || filterValue === "all") {
+            return true;
+        }
+
+        const info = this.getSkinCompatibilityInfo(skin);
+        switch (filterValue) {
+            case "modern":
+                return info.supportsModern;
+            case "modern-verified":
+                return info.supportsModern && !info.isWip;
+            case "legacy":
+                return info.isLegacyOnly;
+            case "server-tested":
+                return info.testedForServer === true;
+            case "unknown":
+                return !info.hasMetadata;
+            default:
+                return true;
+        }
+    }
+
+    renderPresetBrowser({ preserveScroll = true } = {}) {
         if (!this.presetBrowserListElement) {
             return;
         }
 
+        const previousScrollTop = preserveScroll ? this.presetBrowserListElement.scrollTop : 0;
+
         this.renderPresetSourceFilter();
+        this.renderPresetCompatibilityFilter();
         this.clearElement(this.presetBrowserListElement);
 
         const visibleSkins = this.getFilteredPresetSkins();
         if (!visibleSkins.length) {
             this.presetBrowserListElement.appendChild(this.createPresetEmptyState());
+            this.presetBrowserListElement.scrollTop = 0;
             return;
         }
 
@@ -422,23 +789,54 @@ var MainController = class MainController {
 
             this.presetBrowserListElement.appendChild(section);
         });
+
+        this.presetBrowserListElement.scrollTop = preserveScroll ? previousScrollTop : 0;
+    }
+
+    syncPresetBrowserSelection() {
+        if (!this.presetBrowserListElement) {
+            return;
+        }
+
+        const rows = this.presetBrowserListElement.querySelectorAll(".presetBrowserRow");
+        if (!rows.length) {
+            this.renderPresetBrowser();
+            return;
+        }
+
+        const activeIndex = String(this.skins.indexOf(this.currentSkin));
+        rows.forEach(row => {
+            const isActive = row.dataset.index === activeIndex;
+            row.classList.toggle("is-active", isActive);
+            row.setAttribute("aria-selected", isActive ? "true" : "false");
+        });
     }
 
     getFilteredPresetSkins() {
         const query = this.cleanText(this.presetSearchElement?.value).toLocaleLowerCase();
         const sourceFilter = this.presetSourceFilterElement?.value || "all";
+        const compatibilityFilter = this.presetCompatibilityFilterElement?.value || "all";
 
         return this.skins
             .map((skin, index) => ({ skin, index }))
             .filter(entry => sourceFilter === "all" || this.getSkinSourceKey(entry.skin) === sourceFilter)
+            .filter(entry => this.matchesCompatibilityFilter(entry.skin, compatibilityFilter))
             .filter(entry => {
                 if (!query) {
                     return true;
                 }
 
+                const compat = this.getSkinCompatibilityInfo(entry.skin);
+                const tagsText = Array.isArray(entry.skin.tags) ? entry.skin.tags.join(" ") : "";
+
                 return [
                     entry.skin.name,
                     entry.skin.description,
+                    entry.skin.author,
+                    tagsText,
+                    compat.layoutLabel,
+                    compat.versionLabel,
+                    compat.testedUpTo,
                     this.getSkinSourceLabel(entry.skin)
                 ].some(value => this.cleanText(value).toLocaleLowerCase().includes(query));
             });
@@ -448,7 +846,7 @@ var MainController = class MainController {
         return [
             ...(this.currentSetupSkin ? [{ key: "current", label: "Current setup" }] : []),
             { key: "official", label: "Official" },
-            ...(this.importedSkins.length ? [{ key: "imported", label: "Saved skins" }] : []),
+            ...(this.importedSkins.length ? [{ key: "imported", label: "Imported skins" }] : []),
             ...this.skinSources
                 .filter(source => source && source.enabled !== false)
                 .map(source => ({
@@ -472,19 +870,50 @@ var MainController = class MainController {
         const body = document.createElement("span");
         body.className = "presetBrowserRowBody";
 
+        const header = document.createElement("span");
+        header.className = "presetBrowserRowHeader";
+
         const title = document.createElement("span");
         title.className = "presetBrowserRowTitle";
         title.textContent = this.getSkinDisplayName(skin);
+        header.appendChild(title);
+
+        const compatInfo = this.getSkinCompatibilityInfo(skin);
+        if (compatInfo.hasMetadata) {
+            const badges = document.createElement("span");
+            badges.className = "presetBrowserRowBadges";
+
+            if (compatInfo.layoutLabel) {
+                const layoutBadge = document.createElement("span");
+                layoutBadge.className = `compatBadge compatBadge-${compatInfo.tone}`;
+                layoutBadge.textContent = compatInfo.layoutLabel;
+                badges.appendChild(layoutBadge);
+            }
+
+            if (compatInfo.versionLabel) {
+                const versionBadge = document.createElement("span");
+                const isOutdated = compatInfo.testedForServer === false;
+                versionBadge.className = `compatBadge compatBadge-version${isOutdated ? " compatBadge-outdated" : ""}`;
+                versionBadge.textContent = compatInfo.versionLabel;
+                badges.appendChild(versionBadge);
+            }
+
+            header.appendChild(badges);
+        }
 
         const meta = document.createElement("span");
         meta.className = "presetBrowserRowMeta";
-        meta.textContent = this.getSkinSourceLabel(skin);
+        const metaParts = [this.getSkinSourceLabel(skin)];
+        if (skin.author) {
+            metaParts.push(`by ${skin.author}`);
+        }
+        meta.textContent = metaParts.join(" · ");
 
         const description = document.createElement("span");
         description.className = "presetBrowserRowDescription";
         description.textContent = this.cleanText(skin.description) || "No description.";
 
-        body.appendChild(title);
+        body.appendChild(header);
         body.appendChild(meta);
         body.appendChild(description);
         row.appendChild(thumbnail);
@@ -523,14 +952,14 @@ var MainController = class MainController {
         return emptyState;
     }
 
-    selectSkinByIndex(index) {
+    selectSkinByIndex(index, { rerenderPresetList = false, preserveScroll = true } = {}) {
         if (!this.skins[index]) {
             return;
         }
 
         this.selectElement.value = String(index);
         this.currentSkin = this.skins[index];
-        this.showSkin();
+        this.showSkin({ rerenderPresetList, preserveScroll });
         console.log(`Skin changed to: ${this.currentSkin.name}`);
     }
 
@@ -539,11 +968,11 @@ var MainController = class MainController {
         const selectedIsVisible = visibleSkins.some(entry => entry.skin === this.currentSkin);
 
         if (visibleSkins.length && !selectedIsVisible) {
-            this.selectSkinByIndex(visibleSkins[0].index);
+            this.selectSkinByIndex(visibleSkins[0].index, { rerenderPresetList: true, preserveScroll: false });
             return;
         }
 
-        this.renderPresetBrowser();
+        this.renderPresetBrowser({ preserveScroll: false });
         this.setApplyButtonState({ disabled: !visibleSkins.length });
     }
 
@@ -573,7 +1002,7 @@ var MainController = class MainController {
         }
 
         if (skin?.isImported || skin?.sourceType === "imported") {
-            return "Saved skins";
+            return "Imported skins";
         }
 
         if (skin?.sourceName) {
@@ -634,12 +1063,16 @@ var MainController = class MainController {
         return skin?.name || "Unnamed skin";
     }
 
-    showSkin() {
+    showSkin({ rerenderPresetList = true, preserveScroll = true } = {}) {
         if (!this.currentSkin) {
             return;
         }
 
-        this.renderPresetBrowser();
+        if (rerenderPresetList) {
+            this.renderPresetBrowser({ preserveScroll });
+        } else {
+            this.syncPresetBrowserSelection();
+        }
         this.renderSkinDescription();
         this.renderSelectionOverview();
         this.parkShareTools();
@@ -654,7 +1087,7 @@ var MainController = class MainController {
     setupPreviewSection() {
         this.previewState = {
             index: 0,
-            count: Array.isArray(this.currentSkin?.previews) ? this.currentSkin.previews.length : 0
+            count: this.getPreviewPageCount()
         };
 
         this.previewTrack = document.getElementById("skinPreviewTrack");
@@ -677,6 +1110,14 @@ var MainController = class MainController {
         this.resetLivePreview(true);
         this.refreshLivePreview({ auto: true });
         this.placeShareTools();
+    }
+
+    getPreviewPageCount() {
+        const previewCount = Array.isArray(this.currentSkin?.previews)
+            ? this.currentSkin.previews.length
+            : 0;
+
+        return Math.ceil(previewCount / 2);
     }
 
     parkShareTools() {
@@ -749,22 +1190,27 @@ var MainController = class MainController {
             dot.classList.toggle("is-active", dotIndex === normalizedIndex);
         });
 
-        const preview = this.currentSkin.previews?.[normalizedIndex];
-        this.updatePreviewCaption(preview, normalizedIndex, count);
+        const pagePreviews = Array.isArray(this.currentSkin?.previews)
+            ? this.currentSkin.previews.slice(normalizedIndex * 2, normalizedIndex * 2 + 2)
+            : [];
+        this.updatePreviewCaption(pagePreviews, normalizedIndex, count);
     }
 
-    updatePreviewCaption(preview, index = 0, total = 0) {
+    updatePreviewCaption(previews, index = 0, total = 0) {
         if (!this.previewCaption) {
             return;
         }
 
-        if (!preview) {
+        if (!Array.isArray(previews) || !previews.length) {
             this.previewCaption.textContent = this.currentSkin?.description || "No description available.";
             return;
         }
 
         const positionText = total ? `${index + 1}/${total}` : "";
-        const label = preview.name || "Preview";
+        const label = previews
+            .map(preview => preview?.name || "Preview")
+            .filter(Boolean)
+            .join(" / ");
         this.previewCaption.textContent = positionText
             ? `${label} - ${positionText}`
             : label;
@@ -808,6 +1254,20 @@ var MainController = class MainController {
 
         if (!this.previewKeydownHandler) {
             this.previewKeydownHandler = (event) => {
+                if (
+                    (event.key === "f" || event.key === "F")
+                    && !event.ctrlKey
+                    && !event.altKey
+                    && !event.metaKey
+                    && !this.isEditableEventTarget(event.target)
+                    && this.isMainPageVisible()
+                    && this.livePreviewContainer
+                ) {
+                    event.preventDefault();
+                    this.setPreviewExpanded(!this.previewExpanded);
+                    return;
+                }
+
                 if (event.key === "Escape" && this.previewExpanded) {
                     this.setPreviewExpanded(false);
                 }
@@ -815,6 +1275,23 @@ var MainController = class MainController {
 
             document.addEventListener("keydown", this.previewKeydownHandler);
         }
+    }
+
+    isEditableEventTarget(target) {
+        if (!target || target.nodeType !== 1) {
+            return false;
+        }
+
+        if (target.isContentEditable) {
+            return true;
+        }
+
+        return Boolean(target.closest && target.closest("input, textarea, select, [contenteditable]"));
+    }
+
+    isMainPageVisible() {
+        const page = document.getElementById("skinManagerPage");
+        return Boolean(page && !page.classList.contains("hide") && page.offsetParent !== null);
     }
 
     refreshLivePreview({ auto = false } = {}) {
@@ -967,11 +1444,11 @@ var MainController = class MainController {
             this.livePreviewExpandButton.setAttribute("aria-pressed", this.previewExpanded ? "true" : "false");
             this.livePreviewExpandButton.setAttribute(
                 "aria-label",
-                this.previewExpanded ? "Salir de pantalla completa" : "Pantalla completa"
+                this.previewExpanded ? "Exit fullscreen" : "Fullscreen"
             );
             this.livePreviewExpandButton.setAttribute(
                 "title",
-                this.previewExpanded ? "Salir de pantalla completa" : "Pantalla completa (F)"
+                this.previewExpanded ? "Exit fullscreen" : "Fullscreen (F)"
             );
 
             const icon = this.livePreviewExpandButton.querySelector(".material-icons");
@@ -1028,6 +1505,56 @@ var MainController = class MainController {
         this.descriptionElement.textContent = desc && String(desc).trim()
             ? desc
             : "This skin does not provide a description.";
+
+        this.renderSkinCompatibilityCallout();
+    }
+
+    renderSkinCompatibilityCallout() {
+        if (!this.compatibilityCalloutElement) {
+            return;
+        }
+
+        const info = this.getSkinCompatibilityInfo(this.currentSkin);
+        if (!this.currentSkin || !info.hasMetadata) {
+            this.compatibilityCalloutElement.hidden = true;
+            this.clearElement(this.compatibilityCalloutElement);
+            return;
+        }
+
+        this.clearElement(this.compatibilityCalloutElement);
+        this.compatibilityCalloutElement.hidden = false;
+        this.compatibilityCalloutElement.dataset.tone = info.tone;
+
+        const summaryRow = document.createElement("div");
+        summaryRow.className = "skinCompatibilityCallout-header";
+
+        if (info.layoutLabel) {
+            const layoutBadge = document.createElement("span");
+            layoutBadge.className = `compatBadge compatBadge-${info.tone}`;
+            layoutBadge.textContent = info.layoutLabel;
+            summaryRow.appendChild(layoutBadge);
+        }
+
+        if (info.testedUpTo) {
+            const versionText = document.createElement("span");
+            versionText.className = "skinCompatibilityCallout-version";
+            const shortServer = this.formatShortServerVersion();
+            if (info.testedForServer === false && shortServer) {
+                versionText.textContent = `Tested up to Jellyfin ${info.testedUpTo} (not yet verified on ${shortServer})`;
+            } else {
+                versionText.textContent = `Tested up to Jellyfin ${info.testedUpTo}`;
+            }
+            summaryRow.appendChild(versionText);
+        }
+
+        this.compatibilityCalloutElement.appendChild(summaryRow);
+
+        if (info.note) {
+            const noteEl = document.createElement("p");
+            noteEl.className = "skinCompatibilityCallout-note";
+            noteEl.textContent = info.note;
+            this.compatibilityCalloutElement.appendChild(noteEl);
+        }
     }
 
     renderSelectionOverview() {
@@ -1083,25 +1610,7 @@ var MainController = class MainController {
     }
 
     async prepareSkinForApply() {
-        if (!this.currentSkin?.isExternal) {
-            return this.currentSkin;
-        }
-
-        this.setPresetBrowserStatus(`Saving ${this.currentSkin.name}...`);
-        const savedSkin = await this.configController.saveImportedSkin(this.currentSkin);
-        if (!savedSkin) {
-            throw new Error("This manifest skin could not be saved.");
-        }
-
-        this.setSkinMeta(savedSkin, {
-            sourceType: "imported",
-            sourceId: "imported",
-            sourceName: "Saved skins"
-        });
-        this.insertImportedSkin(savedSkin, { select: false });
-        this.currentSkin = savedSkin;
-        this.setPresetBrowserStatus(`${savedSkin.name} saved. Applying...`, "success");
-        return savedSkin;
+        return this.currentSkin;
     }
 
     initEventListeners() {
@@ -1127,6 +1636,12 @@ var MainController = class MainController {
             });
         }
 
+        if (this.presetCompatibilityFilterElement) {
+            this.presetCompatibilityFilterElement.addEventListener("change", () => {
+                this.handlePresetFilterChanged();
+            });
+        }
+
         if (this.exportDownloadButton) {
             this.exportDownloadButton.addEventListener("click", () => {
                 this.downloadCurrentSkinExport();
@@ -1139,23 +1654,27 @@ var MainController = class MainController {
             });
         }
 
-        if (this.importFileElement) {
-            this.importFileElement.addEventListener("change", event => {
-                this.handleImportFile(event);
-            });
+        if (!this.libraryChangedHandler) {
+            this.libraryChangedHandler = event => {
+                if (event?.detail?.kind === "officialManifest" && event.detail.manifest) {
+                    this.applyOfficialManifestUpdate(event.detail.manifest).catch(error => {
+                        console.warn("Could not apply refreshed official manifest:", error);
+                    });
+                    return;
+                }
+
+                this.refreshLibraryState();
+            };
+            document.addEventListener("skinmanager-librarychanged", this.libraryChangedHandler);
         }
 
-        if (this.importTextElement) {
-            this.importTextElement.addEventListener("input", () => {
-                this.pendingImportedSkin = null;
-                this.setImportStatus("Ready to import pasted JSON.", "idle");
-            });
-        }
-
-        if (this.importButton) {
-            this.importButton.addEventListener("click", () => {
-                this.importSharedSkin();
-            });
+        if (!this.viewShowHandler) {
+            this.viewShowHandler = event => {
+                if (event.target && event.target.id === "skinManagerPage") {
+                    this.refreshLibraryState();
+                }
+            };
+            document.addEventListener("viewshow", this.viewShowHandler);
         }
     }
 
@@ -1247,98 +1766,6 @@ var MainController = class MainController {
         }
     }
 
-    handleImportFile(event) {
-        const file = event?.target?.files?.[0];
-        if (!file) {
-            return;
-        }
-
-        if (file.size > ConfigController.MAX_IMPORT_SIZE) {
-            this.setImportStatus("This file is too large to import.", "error");
-            return;
-        }
-
-        const reader = new FileReader();
-        reader.onload = () => {
-            const text = String(reader.result || "");
-            if (this.importTextElement) {
-                this.importTextElement.value = text;
-            }
-            this.previewImport(text);
-        };
-        reader.onerror = () => {
-            this.setImportStatus("Could not read this file.", "error");
-        };
-        reader.readAsText(file);
-    }
-
-    previewImport(text) {
-        try {
-            const result = this.configController.parseSkinExport(text);
-            this.pendingImportedSkin = result.skin;
-            this.setImportStatus(
-                `Ready: ${result.skin.name}. Add it to presets to review it in the live preview.`,
-                "success"
-            );
-        } catch (error) {
-            this.pendingImportedSkin = null;
-            this.setImportStatus(error.message || "This skin could not be imported.", "error");
-        }
-    }
-
-    async importSharedSkin() {
-        const text = this.importTextElement?.value || "";
-        let importedSkin = this.pendingImportedSkin;
-
-        try {
-            if (!importedSkin) {
-                importedSkin = this.configController.parseSkinExport(text).skin;
-            }
-
-            this.setImportStatus("Adding skin...", "idle");
-            const savedSkin = await this.configController.saveImportedSkin(importedSkin);
-            if (!savedSkin) {
-                throw new Error("The imported skin could not be saved.");
-            }
-
-            this.insertImportedSkin(savedSkin);
-            this.pendingImportedSkin = null;
-            if (this.importTextElement) {
-                this.importTextElement.value = "";
-            }
-            if (this.importFileElement) {
-                this.importFileElement.value = "";
-            }
-            this.setImportStatus(`${savedSkin.name} added to presets. Review it before applying.`, "success");
-        } catch (error) {
-            console.error("Unable to import skin:", error);
-            this.setImportStatus(error.message || "This skin could not be imported.", "error");
-        }
-    }
-
-    insertImportedSkin(importedSkin, { select = true } = {}) {
-        const normalizedName = importedSkin.name.trim().toLocaleLowerCase();
-        importedSkin.isImported = true;
-        this.setSkinMeta(importedSkin, {
-            sourceType: "imported",
-            sourceId: "imported",
-            sourceName: "Saved skins"
-        });
-
-        this.importedSkins = this.importedSkins
-            .filter(skin => skin && skin.name.trim().toLocaleLowerCase() !== normalizedName);
-        this.importedSkins.unshift(importedSkin);
-        this.rebuildSkinList();
-
-        if (select) {
-            this.populateSelect(importedSkin);
-            return;
-        }
-
-        this.renderPresetSourceFilter();
-        this.renderPresetBrowser();
-    }
-
     setExportStatus(message, state = "idle") {
         if (!this.exportStatusElement) {
             return;
@@ -1346,15 +1773,6 @@ var MainController = class MainController {
 
         this.exportStatusElement.textContent = message || "";
         this.exportStatusElement.dataset.state = state;
-    }
-
-    setImportStatus(message, state = "idle") {
-        if (!this.importStatusElement) {
-            return;
-        }
-
-        this.importStatusElement.textContent = message || "";
-        this.importStatusElement.dataset.state = state;
     }
 
     setPresetBrowserStatus(message, state = "idle") {

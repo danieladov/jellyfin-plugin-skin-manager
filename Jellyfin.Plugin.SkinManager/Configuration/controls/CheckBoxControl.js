@@ -16,25 +16,36 @@ var CheckBoxControl = window.CheckBoxControl || class CheckBoxControl extends Co
             inputHtml: `
                 <label for="${this.id}">
                     <input class="checkbox" type="checkbox" is="emby-checkbox" id="${this.id}" ${checkValue} />
-                    <span class="checkboxState" id="${this.id}-state">${this.label}</span>
+                    <span class="checkboxState" id="${this.id}-state">${this.escapeHtml(this.label || "Option")}</span>
                 </label>
             `
         });
     }
 
+    generateCSS() {
+        if (!this.css) {
+            return "";
+        }
+
+        if (this.css.includes("%value%")) {
+            return this.css.split("%value%").join(Boolean(this.value));
+        }
+
+        return this.value ? this.css : "";
+    }
+
     attachEventListeners() {
         const checkbox = document.getElementById(this.id);
-        const state = document.getElementById(`${this.id}-state`);
+        if (!checkbox) {
+            return;
+        }
+
         const pill = document.getElementById(`${this.id}-pill`);
         checkbox.addEventListener('change', (event) => {
             this.value = event.target.checked;
             const enabled = !!this.value;
-            const text = enabled ? "Enabled" : "Disabled";
-            if (state) {
-                state.textContent = text;
-            }
             if (pill) {
-                pill.textContent = text;
+                pill.textContent = enabled ? "Enabled" : "Disabled";
                 pill.classList.toggle("is-on", enabled);
                 pill.classList.toggle("is-off", !enabled);
             }

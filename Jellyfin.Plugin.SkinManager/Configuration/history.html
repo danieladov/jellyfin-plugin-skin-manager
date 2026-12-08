@@ -106,21 +106,23 @@
             </div>
         </div>
         <script>
-            console.log("history page loaded");
-            const setHistoryTabs = function () {
-                LibraryMenu.setTabs('history', 2, getTabs);
-            };
-            if (!window.SkinManagerHistoryViewListener) {
-                window.SkinManagerHistoryViewListener = function (e) {
-                    if (e.target && e.target.id === 'historyPage') {
-                        setHistoryTabs();
-                    }
+            (function () {
+                console.log("history page loaded");
+                const setHistoryTabs = function () {
+                    LibraryMenu.setTabs('history', 2, getTabs);
                 };
-                document.addEventListener('viewshow', window.SkinManagerHistoryViewListener);
-            }
-            setHistoryTabs();
-            const historyController = new HistoryController();
-            historyController.init();
+                if (!window.SkinManagerHistoryViewListener) {
+                    window.SkinManagerHistoryViewListener = function (e) {
+                        if (e.target && e.target.id === 'historyPage') {
+                            setHistoryTabs();
+                        }
+                    };
+                    document.addEventListener('viewshow', window.SkinManagerHistoryViewListener);
+                }
+                setHistoryTabs();
+                const historyController = new HistoryController();
+                historyController.init();
+            })();
         </script>
     </div>
 </body>

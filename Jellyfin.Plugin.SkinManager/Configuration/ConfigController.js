@@ -490,7 +490,42 @@ var ConfigController = class ConfigController {
         plainSkin.css = this.cleanText(plainSkin.css) || this.cleanText(plainSkin.defaultCss);
         plainSkin.categories = this.normalizeManifestCategories(plainSkin.categories, plainSkin.options);
         plainSkin.previews = this.normalizeManifestPreviews(plainSkin, manifestUrl);
+        plainSkin.compatibility = this.normalizeManifestCompatibility(plainSkin.compatibility);
         return plainSkin;
+    }
+
+    normalizeManifestCompatibility(compatibility) {
+        if (!compatibility || typeof compatibility !== "object") {
+            return null;
+        }
+
+        const allowedLayouts = new Set(["modern", "legacy", "tv"]);
+        const layouts = Array.isArray(compatibility.layouts)
+            ? [...new Set(compatibility.layouts
+                .map(layout => this.cleanText(layout).toLowerCase())
+                .filter(layout => allowedLayouts.has(layout)))]
+            : [];
+        const minVersion = this.cleanText(compatibility.minVersion);
+        const testedUpTo = this.cleanText(compatibility.testedUpTo);
+        const note = this.cleanText(compatibility.note);
+        const rawStatus = this.cleanText(compatibility.status).toLowerCase();
+        const hasMetadata = layouts.length > 0 || Boolean(minVersion) || Boolean(testedUpTo) || Boolean(note);
+
+        if (!hasMetadata) {
+            return null;
+        }
+
+        const status = rawStatus === "verified" || rawStatus === "wip" || rawStatus === "unknown"
+            ? rawStatus
+            : "verified";
+
+        return {
+            minVersion,
+            testedUpTo,
+            layouts,
+            status,
+            note
+        };
     }
 
     normalizeManifestCategories(categories, rootOptions) {

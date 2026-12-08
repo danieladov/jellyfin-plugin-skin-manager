@@ -1,13 +1,56 @@
 var Skin = window.Skin || class Skin {
-    constructor({ name, description, css, previews, categories }) {
+    constructor({ name, description, css, previews, categories, compatibility, author, tags }) {
         this.name = typeof name === "string" && name.trim() ? name.trim() : "Unnamed skin";
         this.description = typeof description === "string" ? description : "";
         this.css = typeof css === "string" ? css : "";
         this.previews = this.normalizePreviews(previews);
         this.categories = this.normalizeCategories(categories);
+        this.compatibility = this.normalizeCompatibility(compatibility);
+        if (typeof author === "string" && author.trim()) {
+            this.author = author.trim();
+        }
+        if (Array.isArray(tags) && tags.length > 0) {
+            this.tags = tags
+                .filter(tag => typeof tag === "string" && tag.trim())
+                .map(tag => tag.trim());
+        }
         this.addCustomCssInput();
 
         console.log(`Skin "${this.name}" initialized with ${this.categories.length} categories.`);
+    }
+
+    normalizeCompatibility(compatibility) {
+        if (!compatibility || typeof compatibility !== "object") {
+            return null;
+        }
+
+        const allowedLayouts = new Set(["modern", "legacy", "tv"]);
+        const layouts = Array.isArray(compatibility.layouts)
+            ? [...new Set(compatibility.layouts
+                .filter(layout => typeof layout === "string")
+                .map(layout => layout.trim().toLowerCase())
+                .filter(layout => allowedLayouts.has(layout)))]
+            : [];
+        const minVersion = typeof compatibility.minVersion === "string" ? compatibility.minVersion.trim() : "";
+        const testedUpTo = typeof compatibility.testedUpTo === "string" ? compatibility.testedUpTo.trim() : "";
+        const note = typeof compatibility.note === "string" ? compatibility.note.trim() : "";
+        const rawStatus = typeof compatibility.status === "string" ? compatibility.status.trim().toLowerCase() : "";
+
+        if (!layouts.length && !minVersion && !testedUpTo && !note) {
+            return null;
+        }
+
+        const status = rawStatus === "verified" || rawStatus === "wip" || rawStatus === "unknown"
+            ? rawStatus
+            : "verified";
+
+        return {
+            minVersion,
+            testedUpTo,
+            layouts,
+            status,
+            note
+        };
     }
 
     normalizeCategories(categories) {
@@ -93,21 +136,146 @@ var Skin = window.Skin || class Skin {
 
     generateCSS() {
         const marker = "/* Skin Manager CSS */";
-        const sections = [marker];
+        const rawSections = [];
 
         if (typeof this.css === "string" && this.css.trim()) {
-            sections.push(this.css.trim());
+            rawSections.push(this.css.trim());
         }
 
         const categoryCss = this.categories
             .map(c => c.generateCSS())
             .filter(Boolean)
-            .map(section => typeof section === "string" ? section.trim() : section)
-            .filter(section => !!section && (typeof section !== "string" || section.length));
+            .map(section => typeof section === "string" ? section.trim() : "")
+            .filter(Boolean);
 
-        sections.push(...categoryCss);
+        rawSections.push(...categoryCss);
+
+        const imports = [];
+        const seenImports = new Set();
+        const rules = [];
+
+        rawSections.forEach(section => {
+            const { imports: sectionImports, body } = this.extractCssImports(section);
+            sectionImports.forEach(rule => {
+                if (!seenImports.has(rule)) {
+                    seenImports.add(rule);
+                    imports.push(rule);
+                }
+            });
+
+            if (body) {
+                rules.push(body);
+            }
+        });
+
+        const sections = [marker];
+        if (imports.length) {
+            sections.push(imports.join("\n"));
+        }
+        sections.push(...rules);
 
         return sections.join("\n\n") + "\n";
+    }
+
+    extractCssImports(css) {
+        const source = typeof css === "string" ? css : "";
+        const imports = [];
+        let body = "";
+        let index = 0;
+        let braceDepth = 0;
+
+        while (index < source.length) {
+            const char = source[index];
+            const next = source[index + 1];
+
+            if (char === "/" && next === "*") {
+                const commentEnd = source.indexOf("*/", index + 2);
+                const end = commentEnd === -1 ? source.length : commentEnd + 2;
+                body += source.slice(index, end);
+                index = end;
+                continue;
+            }
+
+            if (char === '"' || char === "'") {
+                const end = this.scanCssStringEnd(source, index);
+                body += source.slice(index, end);
+                index = end;
+                continue;
+            }
+
+            if (char === "{") {
+                braceDepth += 1;
+                body += char;
+                index += 1;
+                continue;
+            }
+
+            if (char === "}") {
+                braceDepth = Math.max(0, braceDepth - 1);
+                body += char;
+                index += 1;
+                continue;
+            }
+
+            if (
+                braceDepth === 0
+                && char === "@"
+                && source.slice(index, index + 7).toLowerCase() === "@import"
+                && /[\s("']/.test(source[index + 7] || "")
+            ) {
+                let cursor = index + 7;
+                while (cursor < source.length) {
+                    const current = source[cursor];
+                    if (current === '"' || current === "'") {
+                        cursor = this.scanCssStringEnd(source, cursor);
+                        continue;
+                    }
+                    if (current === "/" && source[cursor + 1] === "*") {
+                        const commentEnd = source.indexOf("*/", cursor + 2);
+                        cursor = commentEnd === -1 ? source.length : commentEnd + 2;
+                        continue;
+                    }
+                    if (current === ";") {
+                        cursor += 1;
+                        break;
+                    }
+                    cursor += 1;
+                }
+
+                const importRule = source.slice(index, cursor).trim();
+                if (importRule) {
+                    imports.push(importRule.endsWith(";") ? importRule : `${importRule};`);
+                }
+                index = cursor;
+                continue;
+            }
+
+            body += char;
+            index += 1;
+        }
+
+        return {
+            imports,
+            body: body.trim()
+        };
+    }
+
+    scanCssStringEnd(source, startIndex) {
+        const quote = source[startIndex];
+        let cursor = startIndex + 1;
+
+        while (cursor < source.length) {
+            if (source[cursor] === "\\") {
+                cursor += 2;
+                continue;
+            }
+            if (source[cursor] === quote) {
+                return cursor + 1;
+            }
+            cursor += 1;
+        }
+
+        return source.length;
     }
 
     attachEventListeners() {
@@ -116,15 +284,31 @@ var Skin = window.Skin || class Skin {
 
     generatePreviewHTML() {
         const hasPreviews = Array.isArray(this.previews) && this.previews.length > 0;
+        const previewPages = [];
+
+        if (hasPreviews) {
+            for (let index = 0; index < this.previews.length; index += 2) {
+                previewPages.push(this.previews.slice(index, index + 2));
+            }
+        }
+
         const slides = hasPreviews
-            ? this.previews.map((preview, index) => {
-                const label = preview.name || `Preview ${index + 1}`;
-                return `
-                    <div class="previewSlide" data-index="${index}">
-                        <div class="previewSlide-imgWrapper">
-                            <img src="${preview.url}" alt="${label}" loading="lazy">
+            ? previewPages.map((page, pageIndex) => {
+                const pageItems = page.map((preview, previewIndex) => {
+                    const index = pageIndex * 2 + previewIndex;
+                    const label = preview.name || `Preview ${index + 1}`;
+                    return `
+                        <div class="previewSlideItem">
+                            <div class="previewSlide-imgWrapper">
+                                <img src="${this.escapeHtml(preview.url)}" alt="${this.escapeHtml(label)}" loading="lazy">
+                            </div>
                         </div>
-                        <div class="previewSlide-label">${label}</div>
+                    `;
+                }).join("");
+
+                return `
+                    <div class="previewSlide" data-index="${pageIndex}" data-count="${page.length}">
+                        ${pageItems}
                     </div>
                 `;
             }).join("")
@@ -132,7 +316,7 @@ var Skin = window.Skin || class Skin {
 
         const dots = hasPreviews
             ? `<div class="previewDots">
-                    ${this.previews.map((_, index) => `<button type="button" class="previewDot" data-index="${index}" aria-label="Vista ${index + 1}"></button>`).join("")}
+                    ${previewPages.map((_, index) => `<button type="button" class="previewDot" data-index="${index}" aria-label="Slide ${index + 1}"></button>`).join("")}
                </div>`
             : "";
 
@@ -146,13 +330,13 @@ var Skin = window.Skin || class Skin {
                 </div>
 
                 <div class="previewCarousel" role="region" aria-label="Skin screenshots">
-                    ${hasPreviews ? '<button type="button" class="previewNav previewNav-prev" data-action="prev" aria-label="Anterior">&#8592;</button>' : ''}
+                    ${hasPreviews ? '<button type="button" class="previewNav previewNav-prev" data-action="prev" aria-label="Previous">&#8592;</button>' : ''}
                     <div class="previewViewport">
                         <div class="previewTrack" id="skinPreviewTrack">
                             ${slides}
                         </div>
                     </div>
-                    ${hasPreviews ? '<button type="button" class="previewNav previewNav-next" data-action="next" aria-label="Siguiente">&#8594;</button>' : ''}
+                    ${hasPreviews ? '<button type="button" class="previewNav previewNav-next" data-action="next" aria-label="Next">&#8594;</button>' : ''}
                 </div>
                 ${dots}
                 <div class="previewCaption" id="skinPreviewCaption"></div>
@@ -168,7 +352,7 @@ var Skin = window.Skin || class Skin {
                     <div class="previewActions">
                         <button is="paper-icon-button-light" type="button"
                             class="btnFullscreen autoSize paper-icon-button-light livePreviewFullscreenButton"
-                            title="Pantalla completa (F)" aria-label="Pantalla completa" id="livePreviewExpand">
+                            title="Fullscreen (F)" aria-label="Fullscreen" id="livePreviewExpand">
                             <span class="xlargePaperIconButton material-icons fullscreen" aria-hidden="true"></span>
                         </button>
                     </div>

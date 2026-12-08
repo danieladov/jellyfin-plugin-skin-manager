@@ -33,13 +33,13 @@
                     <header class="libraryPageHeader">
                         <div class="libraryPageIntro">
                             <h2 class="sectionTitle">Library</h2>
-                            <p class="skinManagerLead">Saved skins and manifest sources.</p>
+                            <p class="skinManagerLead">Imported skins and manifest sources.</p>
                         </div>
                     </header>
 
                     <div class="libraryTabs" role="tablist" aria-label="Library sections">
                         <button type="button" class="libraryTab is-active" data-section="saved"
-                            role="tab" aria-selected="true">Saved Skins</button>
+                            role="tab" aria-selected="true">Imported Skins</button>
                         <button type="button" class="libraryTab" data-section="sources"
                             role="tab" aria-selected="false">Manifest Sources</button>
                     </div>
@@ -47,28 +47,31 @@
                     <section class="libraryPanel" data-section="saved">
                         <div class="libraryPanelHeader">
                             <div>
-                                <h3>Saved Skins</h3>
+                                <h3>Imported Skins</h3>
                                 <p id="librarySavedSkinsCount">0 skins</p>
                             </div>
                         </div>
 
                         <div class="libraryImportGrid">
-                            <div class="libraryImportField">
-                                <label for="libraryImportFile">Import file</label>
+                            <div class="libraryImportFilePane">
                                 <input class="libraryFileInput" id="libraryImportFile" type="file"
                                     accept=".json,application/json">
+                                <label class="libraryFileButton" for="libraryImportFile">Choose JSON file</label>
+                                <span class="libraryFileName" id="libraryImportFileName">No file selected</span>
                             </div>
 
-                            <div class="libraryImportField">
-                                <label for="libraryImportText">Import JSON</label>
+                            <div class="libraryImportEditor">
+                                <label for="libraryImportText">Paste JSON</label>
                                 <textarea class="emby-textarea textarea-mono" id="libraryImportText"
-                                    rows="4"></textarea>
+                                    rows="5" spellcheck="false"></textarea>
                             </div>
 
-                            <button is="emby-button" type="button"
-                                class="raised libraryPrimaryButton" id="libraryImportButton">
-                                <span>Add to Saved Skins</span>
-                            </button>
+                            <div class="libraryImportActions">
+                                <button is="emby-button" type="button"
+                                    class="raised libraryPrimaryButton" id="libraryImportButton">
+                                    <span>Import Skin</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="libraryStatus" id="libraryImportStatus" aria-live="polite"></div>
@@ -125,22 +128,24 @@
             </div>
         </div>
         <script type="text/javascript">
-            console.log("library page loaded");
-            const setLibraryTabs = function () {
-                LibraryMenu.setTabs('library', 1, getTabs);
-            };
-            if (!window.SkinManagerLibraryViewListener) {
-                window.SkinManagerLibraryViewListener = function (e) {
-                    if (e.target && e.target.id === 'libraryPage') {
-                        setLibraryTabs();
-                    }
+            (function () {
+                console.log("library page loaded");
+                const setLibraryTabs = function () {
+                    LibraryMenu.setTabs('library', 1, getTabs);
                 };
-                document.addEventListener('viewshow', window.SkinManagerLibraryViewListener);
-            }
-            setLibraryTabs();
+                if (!window.SkinManagerLibraryViewListener) {
+                    window.SkinManagerLibraryViewListener = function (e) {
+                        if (e.target && e.target.id === 'libraryPage') {
+                            setLibraryTabs();
+                        }
+                    };
+                    document.addEventListener('viewshow', window.SkinManagerLibraryViewListener);
+                }
+                setLibraryTabs();
 
-            const libraryController = new LibraryController("/web/configurationpage?name=skins.json");
-            libraryController.init();
+                const libraryController = new LibraryController("/web/configurationpage?name=skins.json");
+                libraryController.init();
+            })();
         </script>
     </div>
 </body>
